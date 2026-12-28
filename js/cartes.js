@@ -17,15 +17,29 @@ function fondCarte(S, m, T, bois = true) {
   for (let k = 0; k < n * n; k++) { const v = vis[k]; if (!v) { d[k] = nuit; continue; } const r = at[k], R = r ? res[r].kind : ''; d[k] = ((R && P[R] && (bois || R !== 'tree') ? P[R] : 0) || (eau[k] ? P.eau : P.sol))[v]; }
   m.b.getContext('2d').putImageData(m.i, 0, 0); return m;
 }
+function cadreVue(x, X, Y, g, dans) { // ce que montre l'écran, au sol : cadre jaune cerné de noir, jamais trop petit pour être vu
+  const R = G.R, v = R.view, w = R.w, h = R.h, o = [X(v.x, v.z), Y(v.x, v.z)], D = v.d * 2.2, c0 = R.ground3(w / 2, h / 2); let P = [[0, 0], [w, 0], [w, h], [0, h]].map(([a, b]) => { const q = R.ground3(a, b); let e = q.x - c0.x, f = q.z - c0.z; const m = Math.hypot(e, f); if (!(m < D)) { const k = m > 0 && m < 1e9 ? D / m : 0; e *= k; f *= k; } return [X(v.x + e, v.z + f), Y(v.x + e, v.z + f)]; });
+  const t = Math.max(...P.map((p) => Math.abs(p[0] - o[0])), ...P.map((p) => Math.abs(p[1] - o[1]))), min = 8.5 * g, petit = !(t > min); if (petit) P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [o[0] + a * min, o[1] + b * min]);
+  if (dans) { const [c, r] = dans, e = o[0] - c, f = o[1] - c, m = Math.hypot(e, f); if (m > r) { const k = r / m - 1; P = P.map((p) => [p[0] + e * k, p[1] + f * k]); o[0] += e * k; o[1] += f * k; } } // hors du rond : le repère reste au bord
+  x.beginPath(); P.forEach((p, i) => (i ? x.lineTo(...p) : x.moveTo(...p))); x.closePath(); if (petit) for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { x.moveTo(o[0] + a * min, o[1] + b * min); x.lineTo(o[0] + a * min * 1.65, o[1] + b * min * 1.65); }
+  x.fillStyle = '#fff04a26'; x.fill(); x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = '#10131c'; x.lineWidth = 4 * g; x.stroke(); x.strokeStyle = '#fff04a'; x.lineWidth = 2 * g; x.stroke();
+}
 const batVu = (S, b) => b.o === S.human || b.seen, uniteVue = (S, u) => u.o === S.human || (S.sees(u.x, u.z) && S.detecte(u, S.human));
 
 Object.assign(UI, {
   /* ---------- mini-carte : tout ce qui compte a une taille fixe à l'écran, quelle que soit la grandeur du monde ---------- */
+  mz: 1, mdoigts: new Map(), // agrandissement, et doigts posés dessus
+  mcentre() { // milieu de la mini-carte : le monde entier, ou l'endroit regardé dès qu'on agrandit ; il ne bouge pas sous le doigt
+    const S = this.S, n = S.n, v = G.R.view; if (this.mS !== S) { this.mS = S; this.mz = 1; this.mc = null; } if (!this.mc || !this.mdoigts.size) this.mc = this.mz > 1 ? { x: v.x, z: v.z } : { x: n / 2, z: n / 2 }; return this.mc;
+  },
+  mvise(e) { const r = $('mini').getBoundingClientRect(), c = this.mcentre(), y = G.R.view.yaw, k = this.S.n / r.width / this.mz, a = (e.clientX - r.left - r.width / 2) * k, b = (e.clientY - r.top - r.height / 2) * k; return { x: c.x + a * Math.cos(y) + b * Math.sin(y), z: c.z - a * Math.sin(y) + b * Math.cos(y) }; },
+  mzoom(k) { this.mcentre(); const z = clamp(this.mz * k, 1, Math.max(4, this.S.n / 40)); this.mz = z; this.mc = null; this.mini(); },
   mini() {
-    const S = this.S, W = S.world, n = S.n, v = G.R.view, y = v.yaw, [x, Z] = toileCarte($('mini')), s = Z / n, e = Z / 116, g = Math.pow(e, 0.6), cs = Math.cos(y), sn = Math.sin(y), H = S.human, vu = (q) => S.vis[Math.floor(q.z) * n + Math.floor(q.x)];
+    const S = this.S, W = S.world, n = S.n, v = G.R.view, y = v.yaw, [x, Z] = toileCarte($('minic')), C = this.mcentre(), s = Z / n * this.mz, e = Z / 116, g = Math.pow(e, 0.6) * Math.min(1.5, Math.pow(this.mz, 0.2)), cs = Math.cos(y), sn = Math.sin(y), H = S.human, vu = (q) => S.vis[Math.floor(q.z) * n + Math.floor(q.x)];
+    $('mz-').disabled = this.mz <= 1; $('mz+').disabled = this.mz >= Math.max(4, n / 40) - 0.01;
     { const b = $('b-vue'); b.hidden = Math.abs(v.yaw - v.yaw0) + Math.abs(v.inc) < 0.05; b.firstElementChild.style.transform = 'rotate(' + v.yaw + 'rad)'; }
     this.mb = fondCarte(S, this.mb, FOND_MINI); x.fillStyle = '#1b2231'; x.fillRect(0, 0, Z, Z);
-    const monde = () => { x.save(); x.translate(Z / 2, Z / 2); x.rotate(y); x.scale(s, s); x.translate(-n / 2, -n / 2); }, X = (a, b) => Z / 2 + ((a - n / 2) * cs - (b - n / 2) * sn) * s, Y = (a, b) => Z / 2 + ((a - n / 2) * sn + (b - n / 2) * cs) * s, rond = (a, b, r) => { const p = X(a, b), q = Y(a, b); x.moveTo(p + r, q); x.arc(p, q, r, 0, 7); };
+    const monde = () => { x.save(); x.translate(Z / 2, Z / 2); x.rotate(y); x.scale(s, s); x.translate(-C.x, -C.z); }, X = (a, b) => Z / 2 + ((a - C.x) * cs - (b - C.z) * sn) * s, Y = (a, b) => Z / 2 + ((a - C.x) * sn + (b - C.z) * cs) * s, rond = (a, b, r) => { const p = X(a, b), q = Y(a, b); x.moveTo(p + r, q); x.arc(p, q, r, 0, 7); };
     monde(); x.imageSmoothingEnabled = false; x.drawImage(this.mb.b, 0, 0);
     const B = [...S.blds.values()].filter((b) => batVu(S, b)), c = (b, d) => { const t = BUILDINGS[b.t].wall ? 1 : Math.max(b.s, 3 * g / s); x.fillRect(b.x - t / 2 - d, b.z - t / 2 - d, t + 2 * d, t + 2 * d); };
     x.fillStyle = '#10131c'; for (const b of B) if (!BUILDINGS[b.t].wall) c(b, 0.7 / s); for (const b of B) { x.fillStyle = vif(b.o); c(b, 0); } zonesMini(S, this.sel, x); x.restore();
@@ -35,10 +49,20 @@ Object.assign(UI, {
     U.forEach((L, o) => { if (o !== H && L.length) { trace(L, '#10131c', r + 0.9 * g); trace(L, vif(o), r); } }); if (H >= 0 && U[H].length) { trace(U[H], '#10131c', r + 1.3 * g); trace(U[H], '#fff', r + 0.7 * g); trace(U[H], vif(H), r); } // les tiens, cerclés de blanc
     if (S.t - (this.me.alarm || -99) < 5 && S.t % 0.6 < 0.3) { x.fillStyle = '#ff4a2e'; x.strokeStyle = '#fff'; x.lineWidth = 1.2 * g; x.beginPath(); rond(this.me.ax, this.me.az, 5 * g); x.fill(); x.stroke(); }
     if (this.but2 && S.t >= this.but2.t && S.t - this.but2.t < 4) { x.strokeStyle = '#57e0c8'; x.lineWidth = 1.5 * g; x.beginPath(); rond(this.but2.x, this.but2.z, (3 + (S.t - this.but2.t) % 1 * 4) * g); x.stroke(); }
-    const w = v.d * 0.62 * Math.min(1.9, G.R.w / G.R.h) * s, h = v.d * 0.8 * s; x.strokeStyle = '#fff'; x.lineWidth = 1.3 * g; x.strokeRect(X(v.x, v.z) - w / 2, Y(v.x, v.z) - h / 2, w, h);
+    cadreVue(x, X, Y, Math.pow(e, 0.6), [Z / 2, Z / 2 - 13 * Math.pow(e, 0.6)]);
     if (this.cr) this.cr.dessine(true); // carte des ressources ouverte pendant une partie en ligne
   },
 });
+
+{ // gestes d'agrandissement : boutons, deux doigts, molette ; un seul doigt garde son rôle (ui.js)
+  const m = $('mini'), D = UI.mdoigts; let deux = false; const ecart = () => { const [a, b] = [...D.values()]; return Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+  for (const [i, k] of [['mz+', 2], ['mz-', 0.5]]) { const b = $(i); for (const t of ['pointerdown', 'pointerup', 'pointermove']) b.addEventListener(t, (e) => e.stopPropagation()); b.addEventListener('click', (e) => { e.stopPropagation(); UI.mzoom(k); }); }
+  const pose = (e) => { if (e.target.closest('button')) return; if (!D.size) UI.mcentre(); D.set(e.pointerId, [e.clientX, e.clientY]); if (D.size < 2) return; e.stopImmediatePropagation(); m.setPointerCapture(e.pointerId); if (!deux) { deux = true; m.dispatchEvent(new PointerEvent('pointercancel', { pointerId: -1 })); } };
+  const bouge = (e) => { if (!D.has(e.pointerId)) return; if (!deux) return void D.set(e.pointerId, [e.clientX, e.clientY]); e.stopImmediatePropagation(); if (D.size !== 2) return; const a = ecart(); D.set(e.pointerId, [e.clientX, e.clientY]); UI.mzoom(ecart() / a); };
+  const leve = (e) => { if (e.pointerId === -1 || !D.has(e.pointerId)) return; if (deux) e.stopImmediatePropagation(); else if (e.type === 'pointerup') return void setTimeout(() => D.delete(e.pointerId)); D.delete(e.pointerId); if (!D.size) deux = false; };
+  m.addEventListener('pointerdown', pose, true); m.addEventListener('pointermove', bouge, true); for (const t of ['pointerup', 'pointercancel']) m.addEventListener(t, leve, true);
+  m.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); UI.mzoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.004)); }, { passive: false });
+}
 
 /* ---------- carte des ressources ---------- */
 const NATURES = { // couleur du cercle, nom, dessin
@@ -74,7 +98,7 @@ Object.assign(UI, {
       const [x, w, h] = toileCarte(c), X = (a) => w / 2 + (a - V.x) * V.s, Y = (a) => h / 2 + (a - V.z) * V.s; x.fillStyle = 'rgb(' + FOND_RES.nuit + ')'; x.fillRect(0, 0, w, h); x.imageSmoothingEnabled = false; x.drawImage(fond.b, X(0), Y(0), n * V.s, n * V.s);
       for (const q of S.blds.values()) if (batVu(S, q) && !BUILDINGS[q.t].wall) { const t = Math.max(3, q.s * V.s); x.fillStyle = '#10131c'; x.fillRect(X(q.x) - t / 2 - 1, Y(q.z) - t / 2 - 1, t + 2, t + 2); x.fillStyle = vif(q.o); x.fillRect(X(q.x) - t / 2, Y(q.z) - t / 2, t, t); }
       for (const q of signes) { const a = w / 2 + q.a - V.x * V.s, e = h / 2 + q.b - V.z * V.s, r = V.r * (q.gros ? 1.15 : 1); if (a < -r || e < -r || a > w + r || e > h + r) continue; const p = (t, k) => { x.fillStyle = t; x.beginPath(); x.arc(a, e, k, 0, 7); x.fill(); }; if (q.o !== undefined) { p('#fff', r + 3); p(vif(q.o), r + 2); } p('#10131c', r); p(NATURES[q.nat][0], r - 1); p('#2b2230', r - 3); const im = imageNature(q.nat, () => { if (moi.cr) dessine(); }), t = (r - 3) * 1.62; if (im.pret) x.drawImage(im, a - t / 2, e - t / 2, t, t); }
-      const v = G.R.view; x.strokeStyle = '#fff'; x.lineWidth = 1.6; const l = v.d * 0.62 * Math.min(1.9, G.R.w / G.R.h) * V.s, k = v.d * 0.8 * V.s; x.save(); x.translate(X(v.x), Y(v.z)); x.rotate(-v.yaw); x.strokeRect(-l / 2, -k / 2, l, k); x.restore();
+      cadreVue(x, X, (a, b) => Y(b), 1.2);
     };
     const taille = () => { const w = c.clientWidth, h = c.clientHeight, s0 = Math.min(w, h) / n, z = V ? V.s / V.s0 : 1; V = { x: V ? V.x : n / 2, z: V ? V.z : n / 2, w, h, s0, s: s0 * z, r: clamp(Math.min(w, h) / 38, 9.5, 15) }; signes = null; dessine(); };
     const zoome = (k, px = V.w / 2, py = V.h / 2) => { const a = V.x + (px - V.w / 2) / V.s, e = V.z + (py - V.h / 2) / V.s; V.s = clamp(V.s * k, V.s0, V.s0 * 9); V.x = a - (px - V.w / 2) / V.s; V.z = e - (py - V.h / 2) / V.s; dessine(); };

@@ -44,10 +44,10 @@ Modèles 3D dessinés pour ce jeu (js/arsenal.js), d'après les formes connues d
 
 Côtes tirées de Natural Earth (domaine public, naturalearthdata.com), par le paquet npm world-atlas 2.0.2 de Michael Bostock (licence ISC). Fabrication : outils/europe/faire.py et faire6.py. Pour laisser à chaque pays la place de bâtir, l'ouest, la Grande-Bretagne, l'Italie et la Grèce sont agrandis, l'est resserré et les détroits élargis. Montagnes et fleuves sont placés à la main d'après leur position réelle.
 
-# Polices
-Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).
-
 # Emblèmes des pays
 Dessinés pour le jeu d'après les emblèmes historiques de chaque époque (js/blasons.js), sauf :
 - silhouettes de game-icons.net (Lorc, Delapouite et contributeurs), licence CC BY 3.0, recolorées et recadrées : bison, sanglier, roue dentée, dolmen, aigles, fleur de lys, faucille et marteau, harpe, couronne impériale, lauriers, palissade, poignard, coq, hache de pierre, pic. https://game-icons.net
 - lions et aigle à deux têtes tirés de flag-icons (Panayiotis Lipiridis), licence MIT. https://github.com/lipis/flag-icons
+
+# Polices
+Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).
