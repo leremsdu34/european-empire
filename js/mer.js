@@ -123,7 +123,7 @@ function aiMer(S, p, U, B, work, home, wips, erect, spare) {
 function aiRive(S, p, home) { // meilleure rive autour de la capitale : proche, et sur une grande étendue d'eau
   const w = S.world, s = BUILDINGS.port.size, n = w.n, Z = w.zones(), zh = w.zoneAt(home.x, home.z + (home.s || 2) / 2 + 0.6), R = 38; let best = null, bs = 1e9; for (let j = Math.max(1, Math.floor(home.z - R)); j < Math.min(n - s, home.z + R); j++) for (let i = Math.max(1, Math.floor(home.x - R)); i < Math.min(n - s, home.x + R); i++) {
     const d = MM.hypot(i + s / 2 - home.x, j + s / 2 - home.z); if (d > R || d < 5 || d - 12 >= bs) continue; let e = 0; for (const k of [j * n + i, j * n + i + s - 1, (j + s - 1) * n + i, (j + s - 1) * n + i + s - 1]) e += w.water[k]; if (e < 1 || e > 3 || !S.canPlace('port', p.i, i, j)) continue;
-    let ok = false; for (let q = -1; q <= s && !ok; q++) for (const k of [(j - 1) * n + i + q, (j + s) * n + i + q, (j + q) * n + i - 1, (j + q) * n + i + s]) if (Z[k] === zh) ok = true; if (!ok) continue; const t = w.ntaille[S.zonePort({ i, j, s })], v = d - Math.min(12, t / 60); if (v < bs) { bs = v; best = [i, j]; } }
+    let ok = false; for (let q = -1; q <= s && !ok; q++) for (const k of [(j - 1) * n + i + q, (j + s) * n + i + q, (j + q) * n + i - 1, (j + q) * n + i + s]) if (Z[k] === zh) ok = true; if (!ok) continue; const t = w.ntaille[S.zonePort({ i, j, s })]; if (S.o.v >= 6 && !(t >= 200)) continue; const v = d - Math.min(12, t / 60); if (v < bs) { bs = v; best = [i, j]; } }
   return best;
 }
 /* ce rival a-t-il un bâtiment que cette troupe peut rejoindre à pied ? */

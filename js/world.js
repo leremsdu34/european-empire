@@ -40,7 +40,7 @@ class World {
   }
   generate(o, seed) {
     this.zdirty = true;
-    const M = MAPS[o.map], n = this.n = Math.max(o.n, (M.europe && !(o.v >= 4) ? 120 : M.min) || 0), rng = new Rng(seed);
+    const M = MAPS[o.map], n = this.n = Math.max(o.n, (M.europe && !(o.v >= 6) ? (o.v >= 4 ? 208 : 120) : M.min) || 0), rng = new Rng(seed);
     const nz = makeNoise(rng), nf = makeNoise(rng), nh = makeNoise(rng);
     this.h = new Float32Array((n + 1) * (n + 1));
     this.water = new Uint8Array(n * n); this.solid = new Uint8Array(n * n); // relief infranchissable + gisements

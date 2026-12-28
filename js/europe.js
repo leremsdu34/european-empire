@@ -1,9 +1,9 @@
 /* European Empire — carte d'Europe : vraies côtes, montagnes, fleuves et un départ par peuple, chez lui. Aucune dépendance à l'affichage.
    Le tracé vient de europe_trace.js. La graine ne change que les bois et les gisements. */
 'use strict';
-let EUROPE_T = EUROPE_V[1]; // tracé en service ; les parties d'avant la version 4 gardent le premier
+let EUROPE_T = EUROPE_V[2]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
 const EUROPE = {
-  regle(o) { EUROPE_T = EUROPE_V[o.v >= 4 ? 1 : 0]; },
+  regle(o) { EUROPE_T = EUROPE_V[o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; },
   /* distance à la côte en cases : positive à terre, négative en mer */
   cote: (() => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
     const N = EUROPE_T.n, w = N + 1; let G = EUROPE_T.g; if (!G) { G = EUROPE_T.g = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
@@ -24,7 +24,11 @@ const EUROPE = {
   sol(i, j, n, nz, nh, near, nearC) {
     const e = n / EUROPE_T.n, brise = (nz(i / 3.1 + 40, j / 3.1) - 0.5) * 0.7, camp = smooth(8.6, 4.4, near), c = Math.max(EUROPE.cote(i / n, j / n) * e + brise, camp * 2.4 - 0.6, smooth(4.6, 2.2, nearC) * 2.2 - 0.6), plat = Math.min(smooth(8, 14, near), smooth(3, 6, nearC));
     let h = 0.35 + MM.pow(nh(i / 15 + 20, j / 15), 2.2) * 3; if (c > -1) for (const [P, l, H] of EUROPE_T.monts) { const d = EUROPE.ligne(P, i, j, n)[0] / (l * e); if (d < 1.5) h += H * smooth(1.5, 0.1, d) * (0.45 + 0.95 * nz(i / 3.4, j / 3.4 + 9)); }
-    h = 0.35 + (h - 0.35) * plat * smooth(0.5, 3.4, c); const mer = smooth(0.75, -0.85, c); h = h * (1 - mer) - 1.6 * mer;
+    h = 0.35 + (h - 0.35) * plat * smooth(0.5, 3.4, c); const mer = EUROPE.fin ? smooth(1.5, -1.3, c) : smooth(0.75, -0.85, c); h = h * (1 - mer) - 1.6 * mer;
+    if (EUROPE.fin) { // fleuves continus et sinueux ; tous les vingt pas, un gué où l'eau n'arrive qu'aux chevilles
+      if (c > 0.4) { const x = i + (nz(i / 7 + 80, j / 7) - 0.5) * 6, z = j + (nz(i / 7, j / 7 + 80) - 0.5) * 6; for (const P of EUROPE_T.fleuves) { const [d, s] = EUROPE.ligne(P, x, z, n); if (d > 2.2) continue; const m = s % 20, g = smooth(1.5, 3, Math.min(m, 20 - m)), r = smooth(2, 0.8, d) * smooth(6, 8.5, near) * smooth(2, 4.5, nearC); h = h * (1 - Math.min(1, r * 1.5)) - (0.112 + 0.74 * g) * r; } }
+      return h;
+    }
     if (c > 1) for (const P of EUROPE_T.fleuves) { const [d, s] = EUROPE.ligne(P, i, j, n); if (d > 2.2) continue; const m = s % 16, gue = Math.min(m, 16 - m), r = smooth(1.9, 0.75, d) * smooth(0.9, 2.1, gue) * smooth(6, 8.5, near) * smooth(2, 4.5, nearC); h = h * (1 - Math.min(1, r * 1.5)) - 0.85 * r; } // un gué toutes les seize cases
     return h;
   },
