@@ -86,5 +86,5 @@ function aiPlace(S, p, t, at, ids) {
 function aiCiel(S, p, army, B) {
   let n = 0; for (const u of S.units.values()) if (UD(u).cls === 'air' && S.foe(u.o, p.i)) n++; if (!n) return null;
   const c = (t) => army.filter((u) => u.t === t).length + B.reduce((s, b) => s + b.q.filter((q) => q.k === 'u' && q.id === t).length, 0), m = c('sam');
-  return m < Math.min(4, Math.ceil(n / 3)) ? 'sam' : m > 1 && !c('radar') ? 'radar' : null;
+  return m < (S.reel ? Math.min(6, Math.ceil(n / 2)) : Math.min(4, Math.ceil(n / 3))) ? 'sam' : m > 1 && !c('radar') ? 'radar' : null;
 }

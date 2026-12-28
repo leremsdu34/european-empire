@@ -289,7 +289,7 @@ class Sim {
   }
   tickBuilding(b) {
     if (b.p < 1) return; const D = BUILDINGS[b.t], p = this.players[b.o]; if (this.o.v >= V_BASES && b.t === 'aerodrome' && !b.dot) this.dotation(b);
-    if (D.atk) { b.cd -= TICK; if (b.cd <= 0) { const st = this.stats(b); b.cd = 0.4; let best = null, bd = st.range + b.s / 2; this.near(b.x, b.z, bd, (e) => { if (!this.foe(e.o, b.o) || e.hp <= 0 || this.cachee(e, b.o) || this.abrite(e)) return; const q = MM.hypot(e.x - b.x, e.z - b.z); if (q < bd) { bd = q; best = e; } }); if (best) { b.cd = D.rate; this.fire(b, best, st, D); } } }
+    if (D.atk) { b.cd -= TICK; if (b.cd <= 0) { const st = this.stats(b); b.cd = 0.4; let best = null, bd = st.range + b.s / 2; this.near(b.x, b.z, bd, (e) => { if (!this.foe(e.o, b.o) || e.hp <= 0 || this.cachee(e, b.o) || this.abrite(e) || (this.tirVain && this.tirVain(b, e))) return; const q = MM.hypot(e.x - b.x, e.z - b.z); if (q < bd) { bd = q; best = e; } }); if (best) { b.cd = D.rate; this.fire(b, best, st, D); } } }
     if (b.t === 'grandcairn' && p.alive) { p.wonder = (p.wonder || 0) + TICK; }
     const q = b.q[0]; if (!q) return;
     if (q.k === 'u') { const need = UNITS[q.id].pop || 1; if (p.pop + need > Math.min(p.cap, this.popMax())) { b.block = 1; if (q.t < q.T) q.t = Math.min(q.T, q.t + TICK); return; } b.block = 0; }
