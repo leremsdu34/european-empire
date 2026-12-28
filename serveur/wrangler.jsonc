@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "european-empire-parties",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "SALLES", "class_name": "Salle" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salle"] }],
+  // sites autorisés à ouvrir une partie, séparés par une espace
+  "vars": { "ORIGINES": "https://leremsdu34.github.io" }
+}
