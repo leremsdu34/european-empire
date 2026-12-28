@@ -78,7 +78,7 @@ Object.assign(Sim.prototype, {
   courant(o) { let use = 0, prod = 0; const e = this.players[o].era; for (const b of this.blds.values()) if (b.o === o && b.p >= 1) { if (b.t === 'centrale') prod += 12; else if (b.t === 'halle') prod += 4; if (e >= 7 && COURANT[b.t]) use++; } return [use, prod]; },
   tickCles() { // une fois par seconde
     if (!this.cles) return; for (const p of this.players) if (p.era >= 6) p.el = this.courant(p.i);
-    for (const b of this.blds.values()) { const k = BUILDINGS[b.t].cle; if (!k || b.p < 1) continue; const p = this.players[b.o], v = this.debit(b); if (p.era > CLE_FIN[k]) p.gold += v; else { p[k] += v; p.st.gathered += v; } }
+    for (const b of this.blds.values()) { if (!BUILDINGS[b.t].cle || b.p < 1) continue; const p = this.players[b.o], v = this.debit(b), k = this.produit(b); if (k === 'gold' && BUILDINGS[b.t].cle !== 'gold') p.gold += v; else { p[k] += v; p.st.gathered += v; } }
   },
   sansCourant(p) { return !!p.el && p.el[0] > p.el[1]; },
   solde(p) { if (this.cles) for (const k of CLES) if (p.era > CLE_FIN[k] && p[k] > 0) { p.gold += p[k] * 0.5; p[k] = 0; } }, // une clé dépassée se vend à moitié prix
@@ -106,7 +106,7 @@ function aiCles(S, p, B, work, home, wips) {
    Tout ce qui vient des âges d'avant est acquis, pour chaque peuple : recherches, ateliers, casernes, mines. Il ne reste à développer que ce qui est propre à l'époque de départ. */
 const ACQUIS = [['grenier', 5], ['scierie', 5, 'tree'], ['comptoir', 5, 'gold'], ['champ', 5, 'grenier'], ['champ', 5, 'grenier'], ['centrale', 9], ['raffinerie', 11], ['roue', 9], ['moulin', 9], ['aerodrome', 10], ['marche', 7], ['forge', 7], ['armes', 8], ['tir', 8], ['haras', 8], ['sanctuaire', 7], ['siege', 9], ['donjon', 10], ['tour', 9]]; // bâtiment, distance souhaitée, ce qu'il cherche ; jamais la merveille ni les murs
 Object.assign(Sim.prototype, {
-  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles) && !(t.petr && !this.petr)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
+  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles) && !(t.petr && !this.petr) && !(t.prof && !this.prof)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
   acquis(p) {
     const e0 = this.o.era || 0, w = this.world, n = w.n, i0 = p.i, h = [...this.blds.values()].find((b) => b.o === i0 && b.t === 'halle'); if (!e0 || !h) return;
     const mien = [...this.units.values()].filter((u) => u.o === i0);

@@ -43,7 +43,7 @@ const ORDRES = {
   moderniser(S, o, id) { const b = mien(S, o, id); return b ? S.moderniser(b) : 'no'; },
   epoque(S, o, id) { const b = mien(S, o, id); return b && b.t === 'halle' ? S.advance(b) : 'no'; },
   annuler(S, o, id, i) { const b = mien(S, o, id), v = S.units.get(id); if (v && v.o === o && v.fq && v.fq[i]) { S.pay(S.players[o], v.fq[i].c, -1); S.solde(S.players[o]); v.fq.splice(i, 1); return; } if (b && Number.isInteger(i)) S.cancel(b, i); },
-  echanger(S, o, r, achat) { return ['food', 'wood', 'stone'].includes(r) || (S.cles && CLES.includes(r) && cleUtile(S.players[o], r)) ? S.trade(o, r, !!achat) : 'no'; },
+  echanger(S, o, r, achat, n) { return ['food', 'wood', 'stone'].includes(r) || (S.cles && CLES.includes(r) && cleUtile(S.players[o], r)) ? S.marchander(o, r, !!achat, n) : 'no'; },
   raser(S, o, id) { const e = S.get(id); if (e && e.o === o) S.demolish(id); },
   rallier(S, o, ids, x, z, res, champ) { if (!Array.isArray(ids) || !nombre(x) || !nombre(z)) return; for (const i of ids) { const b = mien(S, o, i); if (b) { b.rx = clamp(x, 0.5, S.n - 0.5); b.rz = clamp(z, 0.5, S.n - 0.5); b.rr = S.world.res[res] ? res : 0; b.rf = S.blds.get(champ)?.o === o ? champ : 0; } } },
   /* diplomatie */
