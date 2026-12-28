@@ -40,7 +40,7 @@ Modèles 3D dessinés pour ce jeu (js/arsenal.js), d'après les formes connues d
 
 ## Carte d'Europe (28/12/2026)
 
-Côtes tirées de Natural Earth (domaine public, naturalearthdata.com), par le paquet npm world-atlas 2.0.2 de Michael Bostock (licence ISC). Fabrication : outils/europe/faire.py. Pour laisser à chaque pays la place de bâtir, l'ouest, la Grande-Bretagne, l'Italie et la Grèce sont agrandis, l'est resserré et les détroits élargis. Montagnes et fleuves sont placés à la main d'après leur position réelle.
+Côtes tirées de Natural Earth (domaine public, naturalearthdata.com), par le paquet npm world-atlas 2.0.2 de Michael Bostock (licence ISC). Fabrication : outils/europe/faire.py et faire6.py. Pour laisser à chaque pays la place de bâtir, l'ouest, la Grande-Bretagne, l'Italie et la Grèce sont agrandis, l'est resserré et les détroits élargis. Montagnes et fleuves sont placés à la main d'après leur position réelle.
 
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).

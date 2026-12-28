@@ -1,11 +1,11 @@
 /* European Empire — carte d'Europe : vraies côtes, montagnes, fleuves et un départ par peuple, chez lui. Aucune dépendance à l'affichage.
-   Le tracé vient de europe_trace3.js et europe_trace4.js (fleuves) ; les autres servent aux anciennes sauvegardes. La graine ne change que les bois et les gisements. */
+   Le tracé vient de europe_trace6.js ; les autres servent aux anciennes sauvegardes. La graine ne change que les bois et les gisements. */
 'use strict';
 // parties v >= 14 : mêmes tracés ; bout dit où finit chaque fleuve (1 : la mer ; 2 + q : le fleuve q, la Saône rejoignant le Rhône ; 0 : hors de la carte, la Volga)
 EUROPE_V[5] = { ...EUROPE_V[4], bout: [1, 1, 1, 0, 1, 1, 1, 1, 9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] };
-let EUROPE_T = EUROPE_V[5]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
+let EUROPE_T = EUROPE_V[6]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
 const EUROPE = {
-  regle(o) { EUROPE_T = EUROPE_V[o.v >= 14 ? 5 : o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; EUROPE.fins = o.v >= 14; },
+  regle(o) { EUROPE_T = EUROPE_V[o.v >= 15 ? 6 : o.v >= 14 ? 5 : o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; EUROPE.fins = o.v >= 14; },
   /* distance à la côte en cases : positive à terre, négative en mer */
   cote: (() => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
     const N = EUROPE_T.n, w = N + 1; let G = EUROPE_T.g; if (!G) { G = EUROPE_T.g = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
