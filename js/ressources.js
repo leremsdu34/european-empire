@@ -29,7 +29,7 @@ Object.assign(TECHS, {
   lamefine: sc('Scie multiple', 4, 'moulinscie', { food: 220, gold: 100 }, 42, 1.1, 'Plusieurs planches d’un seul passage.'),
   sciecirculaire: sc('Scie à vapeur', 5, 'lamefine', { food: 200, wood: 150, charbon: 60 }, 45, 1.12, 'La vapeur entraîne une lame ronde.'),
   tronconneuse: sc('Tronçonneuse', 6, 'sciecirculaire', { food: 200, gold: 180, petrole: 40 }, 48, 1.12, 'Un moteur dans les mains de chaque bûcheron.'),
-  abatteuse: sc('Abatteuse', 7, 'tronconneuse', { gold: 320, petrole: 60 }, 52, 1.12, 'Une machine abat, ébranche et coupe.'),
+  abatteuse: sc('Coupe mécanisée', 7, 'tronconneuse', { gold: 320, petrole: 60 }, 52, 1.12, 'Une machine abat, ébranche et coupe.'),
 });
 BNAME.champ = ['Potager', 'Champ', 'Champ irrigué', 'Champ', 'Champ', 'Champ', 'Ferme mécanisée', 'Ferme moderne'];
 /* L'électricité de chaque pays à l'époque contemporaine : nucléaire, ou ce qu'il emploie vraiment à la place. */

@@ -11,7 +11,7 @@ Object.assign(World.prototype, {
     const F = this.fleuve; if (F) for (let k = 0; k < F.length; k++) if (F[k]) N[k] = 1; // un fleuve étroit se remonte d'un bout à l'autre
     // bancs de poissons : tirés à part, après tout le reste, pour que les cartes et les anciennes parties ne changent pas
     const rng = new Rng(seed ^ 0x3f15a7), Z = this.nzones(), cases = []; for (let k = 0; k < N.length; k++) if (N[k] && !(F && F[k]) && this.ntaille[Z[k]] >= MER_MIN) cases.push(k);
-    const but = Math.min(46, Math.round(cases.length / 26)), pris = []; for (let t = 0; t < but * 12 && pris.length < but; t++) { const k = cases[Math.floor(rng.next() * cases.length)], i = k % n, j = (k / n) | 0; if (this.resAt[k] || pris.some((p) => Math.abs(p[0] - i) + Math.abs(p[1] - j) < 4)) continue; pris.push([i, j]); this.addRes('fish', i, j); }
+    const dense = this.o.v >= 18, ecart = dense ? 3 : 4, but = dense ? Math.min(Math.round(n * 0.9), Math.round(cases.length / 13)) : Math.min(46, Math.round(cases.length / 26)), pris = []; for (let t = 0; t < but * 12 && pris.length < but; t++) { const k = cases[Math.floor(rng.next() * cases.length)], i = k % n, j = (k / n) | 0; if (this.resAt[k] || pris.some((p) => Math.abs(p[0] - i) + Math.abs(p[1] - j) < ecart)) continue; pris.push([i, j]); this.addRes('fish', i, j); }
   },
   nzones() {
     if (!this.nzdirty && this.nzone) return this.nzone; const n = this.n, N = n * n, z = this.nzone || (this.nzone = new Int32Array(N)), q = World.scratch(n).heapK; z.fill(0); this.nzdirty = false; this.ntaille = [0]; let c = 0;
@@ -79,7 +79,7 @@ Object.assign(Sim.prototype, {
   /* ---------- transport de troupes ---------- */
   charge(v) { let n = 0; for (const c of v.cg || []) n += UD(c).pop || 1; return n; },
   embarque(u, o, st) {
-    const v = this.units.get(o.id); if (!v || v.o !== u.o || this.charge(v) + (UD(u).pop || 1) > placesDe(v)) { this.done(u); return; } u.act = 0;
+    const v = this.units.get(o.id); if (!v || v.o !== u.o || this.charge(v) + (UD(u).pop || 1) > placesDe(v)) { this.done(u); return; } u.act = 0; if (v.t === 'cargo') return this.monterRampe(u, v, o, st);
     if (MM.hypot(v.x - u.x, v.z - u.z) < (estNavire(v) ? 3.7 : 2.1)) { u.ord = { k: 'idle' }; u.next = null; u.path = null; u.carry = 0; (v.cg = v.cg || []).push(u); this.units.delete(u.id); this.ev.push({ k: 'bord', o: u.o, x: u.x, z: u.z, v: v.t }); return; }
     if (!u.path) this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0); if (this.step(u, st.speed)) { u.att = (u.att || 0) + TICK; if (u.att > 45) { u.att = 0; this.done(u); } }
   },
@@ -120,6 +120,7 @@ function aiMer(S, p, U, B, work, home, wips, erect, spare) {
   const voisins = S.players.filter((q) => q.i !== p.i && q.alive && S.ports(q.i, zone).length), ennemis = voisins.filter((q) => S.foe(q.i, p.i)), amis = voisins.length - ennemis.length, faux = { u: 1, o: p.i, x: b.x, z: b.z };
   veut('pecheur', Math.min(4, Math.ceil(bancs / 2))); if (amis) veut('marchand', Math.min(3, p.era)); if (voisins.length || p.era > 2) { veut('galere', [0, 1, 2, 2, 3, 3, 4, 4][p.era] + (ennemis.length ? 1 : 0)); if (p.era > 6) veut('sousmarin', ennemis.length ? 2 : 1); if (ennemis.length || p.era > 4) veut('vaisseau', [0, 0, 0, 1, 1, 2, 2, 3][p.era]); }
   if (S.o.v >= 17 && p.era > 6) aiPont(S, p, navs, b);
+  if (S.o.v >= 18) for (const u of navs) if (UNITS[u.t].sm && !u.pl) S.plonge(u, 1);
   for (const u of navs) if (u.ord.k === 'idle') { if (u.t === 'pecheur' && S.bancPres(u, u.x, u.z)) S.give(u, { k: 'gather', id: 0, kind: 'fish' }); else if (u.t === 'marchand' && S.meilleureEscale(u, b)) S.give(u, { k: 'negoce', id: 0, home: b.id }); }
   const G = navs.filter((u) => UNITS[u.t].atk && u.ord.k === 'idle'); if (DIFF[S.o.diff].attaque && G.length >= 2 && S.t > (A.flotte || 0) && !S.enPaix()) { let c = null, bd = 1e9; for (const e of S.blds.values()) { if (!S.foe(e.o, p.i) || BUILDINGS[e.t].wall || BUILDINGS[e.t].flat) continue; const q = w.versEau(e.x, e.z, zone, 7); if (!q) continue; const d = MM.hypot(e.x - b.x, e.z - b.z) - (e.t === 'port' ? 30 : 0); if (d < bd) { bd = d; c = q; } } if (c) { S.order(G.map((u) => u.id), { k: 'amove', x: c[0], z: c[1] }); A.flotte = S.t + Math.max(110, DIFF[S.o.diff].rythme); } }
   if (p.alarm && S.t - p.alarm < 5 && G.length) { const q = w.versEau(p.ax, p.az, zone, 7); if (q) S.order(G.map((u) => u.id), { k: 'amove', x: q[0], z: q[1] }); }

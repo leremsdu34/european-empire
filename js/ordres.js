@@ -14,6 +14,7 @@ const ORDRES = {
   halte(S, o, ids) { miens(S, o, ids).forEach((u) => { u.ms = null; S.give(u, { k: 'idle' }); }); },
   /* porte-avions : envoyer les avions vers un ennemi ou un lieu, les rappeler */
   envoler(S, o, ids, x, z, id) { if (!nombre(x) || !nombre(z)) return; const e = id && S.get(id), ms = e && S.foe(e.o, o) ? { k: 'atk', id: e.id } : { k: 'zone', x: clamp(x, 1, S.n - 1), z: clamp(z, 1, S.n - 1) }; miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.mission(v, { ...ms }); }); },
+  plonger(S, o, ids, oui) { if (S.o.v >= 18) miens(S, o, ids).forEach((u) => S.plonge(u, !!oui)); },
   rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.rappel(v); }); },
   cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */

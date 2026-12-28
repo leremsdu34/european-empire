@@ -43,7 +43,7 @@ const _fanion = {}; function fanionBord(n, o) {
 }
 Renderer.prototype.aBord = function () {
   const S = this.S, P = this.fb && this.fb.sc === this.scene ? this.fb : (this.fb = { sc: this.scene, m: [] }); let i = 0; const k = clamp(this.view.d / 16, 0.62, 3.2) * 1.05;
-  for (const u of S.units.values()) { if (!u.cg || !u.cg.length || !this.shown.has(u.id) || (u.o !== S.human && S.rel[u.o]?.[S.human] !== 2)) continue; let m = P.m[i++]; if (!m) { m = new T3.Sprite(fanionBord(1, u.o)); m.center.set(0.5, 0.12); m.renderOrder = 5; this.scene.add(m); P.m.push(m); } const D = UD(u); m.visible = true; m.material = fanionBord(u.cg.length, u.o); m.scale.set(k, k, 1); m.position.set(u.rx_, (D.cls === 'nav' ? HNAV[u.t][0] : D.cls === 'air' ? (u.ry_ || 2.7) + 0.95 : Math.max(0, S.world.height(u.rx_, u.rz_)) + 1.35), u.rz_); }
+  for (const u of S.units.values()) { if (!u.cg || !u.cg.length || !this.shown.has(u.id) || (u.o !== S.human && S.rel[u.o]?.[S.human] !== 2)) continue; let m = P.m[i++]; if (!m) { m = new T3.Sprite(fanionBord(1, u.o)); m.center.set(0.5, 0.12); m.renderOrder = 5; this.scene.add(m); P.m.push(m); } const D = UD(u); m.visible = true; m.material = fanionBord(u.cg.length, u.o); m.scale.set(k, k, 1); m.position.set(u.rx_, (D.cls === 'nav' ? hnav(u)[0] : D.cls === 'air' ? (u.ry_ || 2.7) + 0.95 : Math.max(0, S.world.height(u.rx_, u.rz_)) + 1.35), u.rz_); }
   for (; i < P.m.length; i++) P.m[i].visible = false;
 };
 function zonesMini(S, sel, x) { for (const c of couvertures(S, sel)) { if (c.g === 'base') continue; x.strokeStyle = '#' + ZONE[c.g][0].toString(16).padStart(6, '0'); x.globalAlpha = c.f; x.lineWidth = S.n / 170; x.beginPath(); x.arc(c.x, c.z, c.r, 0, 7); x.stroke(); } x.globalAlpha = 1; }

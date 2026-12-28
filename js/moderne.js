@@ -2,17 +2,21 @@
 'use strict';
 const SOL_SEUL = { shell: 1, rock: 1, bomb: 1, torpille: 1 }; // tirs qui ne peuvent pas atteindre un avion en vol
 const REPERE = 6.5; // distance à laquelle un navire de guerre, un hélicoptère ou un drone repère un sous-marin
+const SONAR = 9; // distance à laquelle un sous-marin en entend un autre (parties v >= 18)
+CLE_UNITE.abatteuse = { 7: ['petrole', 30] };
 const T_CHUTE = 2.2; // durée d'une descente en parachute
 const placesDe = (v) => (v && v.u && UD(v).places) || 0;
 
 Object.assign(Sim.prototype, {
   /* ---------- plongée ---------- */
-  detecte(e, o) { return !UNITS[e.t].sm || e.o === o || !!(((e.vu || 0) >> o) & 1) || this.rel[e.o]?.[o] === 2; }, // o voit-il ce sous-marin ?
+  detecte(e, o) { return !UNITS[e.t].sm || e.o === o || (this.o.v >= 18 && !e.pl) || !!(((e.vu || 0) >> o) & 1) || this.rel[e.o]?.[o] === 2; }, // o voit-il ce sous-marin ?
   cachee(e, o) { return !!e.u && !this.detecte(e, o); },
+  plonge(u, oui) { if (!UNITS[u.t].sm || !!u.pl === !!oui) return; u.pl = oui ? 1 : 0; u.vu = 0; this.ev.push({ k: 'plonge', o: u.o, x: u.x, z: u.z, id: u.id, bas: u.pl }); }, // parties v >= 18
   sonar() { // qui repère quel sous-marin ; un tir le trahit pendant trois secondes
     const n = this.players.length, S = []; for (const u of this.units.values()) if (UNITS[u.t].sm) S.push(u); if (!S.length) return;
     const P = [...this.blds.values()].filter((b) => b.t === 'port' && b.p >= 1);
     for (const u of S) {
+      if (this.o.v >= 18) { let m = 0; if (u.pl) { this.near(u.x, u.z, SONAR, (e) => { if (e.o !== u.o && UNITS[e.t].sm && MM.hypot(e.x - u.x, e.z - u.z) <= SONAR) m |= 1 << e.o; }); if (m) for (let a = 0; a < n; a++) if ((m >> a) & 1) for (let b = 0; b < n; b++) if (b !== u.o && this.rel[a][b] === 2) m |= 1 << b; } u.vu = m; continue; } // en plongée, seul un autre sous-marin l'entend
       if (u.tir !== undefined && this.t - u.tir < 3) { u.vu = 255; continue; } let m = 0;
       this.near(u.x, u.z, REPERE, (e) => { if (e.o === u.o || (m >> e.o) & 1) return; const c = UNITS[e.t]; if (!(e.t === 'aeronef' || e.t === 'drone' || (c.cls === 'nav' && c.atk))) return; if (MM.hypot(e.x - u.x, e.z - u.z) <= REPERE) m |= 1 << e.o; });
       for (const b of P) if (b.o !== u.o && this.dist(u, b) < 5) m |= 1 << b.o;
@@ -25,7 +29,7 @@ Object.assign(Sim.prototype, {
     for (const u of this.units.values()) if (UNITS[u.t].ciel) u.rd = R.some((r) => (r.o === u.o || this.rel[r.o][u.o] === 2) && MM.hypot(r.x - u.x, r.z - u.z) <= UNITS[r.t].radar) ? 1 : 0;
   },
   /* cible impossible : sous-marin non repéré, avion hors d'atteinte des canons, troupes à terre pour une torpille */
-  horsAtteinte(u, d, e) { if (d.ciel) return !e.u || UD(e).cls !== 'air'; if (!e.u) return false; if (d.sol && UD(e).cls === 'air') return true; if (this.cachee(e, u.o)) return true; if (d.sm && !estNavire(e)) return true; return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
+  horsAtteinte(u, d, e) { if (d.ciel) return !e.u || UD(e).cls !== 'air'; if (!e.u) return false; if (d.sol && UD(e).cls === 'air') return true; if (this.cachee(e, u.o)) return true; if (d.sm && !estNavire(e)) return !(this.o.v >= 18 && UD(e).cls === 'air'); return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
   /* ---------- transport de troupes dans les airs et sur terre ---------- */
   monteur(u, v) { // u peut-il monter dans v ?
     if (!u || !v || u === v || u.o !== v.o || !placesDe(v) || UD(u).cls === 'air' || UD(u).cls === 'nav' || (u.cg && u.cg.length)) return false; if (v.t !== 'blinde') return true;
@@ -33,8 +37,32 @@ Object.assign(Sim.prototype, {
   },
   monter(us, v, queue) {
     const w = this.world; let c = this.charge(v); const T = us.filter((u) => this.monteur(u, v)).filter((u) => { const q = UD(u).pop || 1; if (c + q > placesDe(v)) return false; c += q; return true; }); if (!T.length) return;
-    let x = v.x, z = v.z; if (v.t === 'cargo') { const s = w.versTerre(v.x, v.z, w.zoneAt(T[0].x, T[0].z), 24); if (!s) return; x = s[0]; z = s[1]; if (MM.hypot(x - v.x, z - v.z) > 0.8) this.give(v, { k: 'move', x, z }); else this.give(v, { k: 'idle' }); } else this.give(v, { k: 'idle' });
+    let x = v.x, z = v.z; if (v.t === 'cargo') { const s = this.atterrir(v, T); if (!s) return; x = s[0]; z = s[1]; } else this.give(v, { k: 'idle' });
     T.forEach((u) => this.give(u, { k: 'embarque', id: v.id, x, z }, queue));
+  },
+  /* ---------- l'avion de transport se pose pour charger ----------
+     ordre 'pose' : ax, az point d'où commence l'approche (absent si l'avion est déjà assez loin) ; v.sol : 1 quand il est à terre, rampe ouverte */
+  degage(x, z, o) { // assez de place à plat pour poser l'avion ?
+    const w = this.world, i0 = Math.floor(x), j0 = Math.floor(z), h = w.height(x, z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (i * i + j * j > 6) continue; const k = (j0 + j) * w.n + i0 + i; if (!w.inside(i0 + i, j0 + j) || !w.pass(k, o, this.own) || w.occ[k] || Math.abs(w.height(i0 + i + 0.5, j0 + j + 0.5) - h) > 0.55) return false; } return true;
+  },
+  atterrir(v, T) {
+    const w = this.world, n = T.length, cx = T.reduce((a, u) => a + u.x, 0) / n, cz = T.reduce((a, u) => a + u.z, 0) / n, d = MM.hypot(v.x - cx, v.z - cz) || 1; if (v.sol && d < 16) { this.give(v, { k: 'idle' }); return [v.x, v.z]; }
+    const zone = w.zoneAt(T[0].x, T[0].z), Z = w.zones(), k = Math.min(1, 4 / d), s = w.proche(cx + (v.x - cx) * k, cz + (v.z - cz) * k, 22, (m) => Z[m] === zone && this.degage((m % w.n) + 0.5, Math.floor(m / w.n) + 0.5, v.o)) || w.versTerre(v.x, v.z, zone, 24); if (!s) return null;
+    const o = { k: 'pose', x: s[0], z: s[1] }, q = MM.hypot(s[0] - v.x, s[1] - v.z); if (q < 9) { const a = q > 1 ? MM.atan2(v.x - s[0], v.z - s[1]) : v.dir + Math.PI; o.ax = clamp(s[0] + MM.sin(a) * 11, 2, this.n - 2); o.az = clamp(s[1] + MM.cos(a) * 11, 2, this.n - 2); } this.give(v, o); return s;
+  },
+  sePoser(u, o, st) {
+    u.act = 0; if (u.sol) return this.done(u); if (o.ax !== undefined) { u.path = [[o.ax, o.az]]; u.path.ok = true; u.pi = 0; if (this.step(u, st.speed) || MM.hypot(o.ax - u.x, o.az - u.z) < 1) o.ax = undefined; return; }
+    const d = MM.hypot(o.x - u.x, o.z - u.z); if (d < 0.2) { u.x = o.x; u.z = o.z; o.t = (o.t || 0) + TICK; if (o.t > 0.7) { u.sol = 1; this.ev.push({ k: 'touche', o: u.o, x: u.x, z: u.z }); this.done(u); } return; }
+    u.path = [[o.x, o.z]]; u.path.ok = true; u.pi = 0; this.step(u, st.speed * Math.min(1, 0.22 + d / 10));
+  },
+  tickCargo(u, st) { // au sol tant qu'on ne lui demande rien d'autre ; il reprend de la vitesse en décollant
+    const o = u.ord; if (u.sol && o.k !== 'idle' && o.k !== 'pose' && !(o.k === 'depose' && MM.hypot(o.x - u.x, o.z - u.z) < 0.7)) { u.sol = 0; u.dec = this.t; } if (u.dec !== undefined && this.t - u.dec < 2.4) st.speed *= 0.2 + (this.t - u.dec) / 3;
+  },
+  monterRampe(u, v, o, st) { // les troupes attendent à l'écart, puis montent une à une par la rampe arrière
+    if (!v.sol) { if (v.ord.k === 'idle' && !o.w) { o.w = 1; this.atterrir(v, [u]); if (v.ord.k === 'pose') { o.x = v.ord.x; o.z = v.ord.z; } } if (MM.hypot(o.x - u.x, o.z - u.z) < ((UD(u).pop || 1) > 1 ? 4.8 : 3.6)) { u.path = null; u.mv = 0; this.face(u, v); return; } if (!u.path) this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0); this.step(u, st.speed); u.att = (u.att || 0) + TICK; if (u.att > 90) { u.att = 0; this.done(u); } return; }
+    const x = v.x - MM.sin(v.dir) * 1.9, z = v.z - MM.cos(v.dir) * 1.9; if (!o.r) { o.r = 1; o.x = x; o.z = z; u.path = null; u.fail = 0; u.att = 0; } const q = MM.hypot(x - u.x, z - u.z);
+    if (q < 0.8 || (q < 2.4 && u.att > 5)) { u.path = null; u.mv = 0; if (v.mt !== undefined && this.t - v.mt < 0.4) return; v.mt = this.t; u.ord = { k: 'idle' }; u.next = null; u.carry = 0; u.att = 0; (v.cg = v.cg || []).push(u); this.units.delete(u.id); this.ev.push({ k: 'bord', o: u.o, x: u.x, z: u.z, v: v.t }); return; }
+    if (!u.path) this.goto(u, [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)], 0); if (this.step(u, st.speed)) u.path = null; u.att = (u.att || 0) + TICK; if (u.att > 45) { u.att = 0; this.done(u); }
   },
   /* pose les passagers autour d'un point ; renvoie ceux qui ont trouvé une place */
   poser(u, x, z, R) {
@@ -46,6 +74,7 @@ Object.assign(Sim.prototype, {
     if (o.hx === undefined) { o.hx = u.x; o.hz = u.z; } if (!u.path) this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0);
     if (!this.step(u, st.speed) && MM.hypot(u.x - o.x, u.z - o.z) > (air ? 0.7 : 1.2)) return;
     const L = this.poser(u, u.x, u.z, 7); if (!L.length) { this.ev.push({ k: 'pasterre', o: u.o, x: u.x, z: u.z }); this.done(u); return; }
+    if (u.sol) { this.ev.push({ k: 'terre', o: u.o, x: u.x, z: u.z }); this.done(u); return; } // déjà à terre : ils descendent par la rampe
     if (air) L.forEach((c, i) => { c.chute = this.t + T_CHUTE + (i % 5) * 0.16; }); this.ev.push({ k: air ? 'para' : 'terre', o: u.o, x: u.x, z: u.z });
     if (air && !(u.next && u.next.length) && MM.hypot(u.x - o.hx, u.z - o.hz) > 4) this.set(u, { k: 'move', x: o.hx, z: o.hz }); else this.done(u); // largage fait, l'avion rentre
   },

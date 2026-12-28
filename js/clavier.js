@@ -69,7 +69,7 @@ Object.assign(UI, {
     else {
       const M = this.mine(), h = G.R.pick(x, y, 18), e = h.e, col = M.some((u) => u.t === 'colon'), atk = M.some((u) => UD(u).atk && u.t !== 'colon') || (col && M.every((u) => u.t === 'colon'));
       if (e && e.o !== S.human) c = M.length && atk && S.foe(e.o, S.human) ? 'epee' : 'main'; else if (e) c = col && !e.u && (e.p < 1 || e.hp < S.maxHp(e) - 1) ? 'marteau' : col && e.t === 'champ' ? 'faucille' : 'main';
-      else if (h.r && col && h.r.kind !== 'fish') c = { tree: 'hache', gold: 'pioche', stone: 'pioche' }[h.r.kind] || 'faucille'; else if (h.r && h.r.kind === 'fish' && M.some((u) => u.t === 'pecheur')) c = 'faucille';
+      else if (h.r && (col || (h.r.kind === 'tree' && M.some((u) => u.t === 'abatteuse'))) && h.r.kind !== 'fish') c = { tree: 'hache', gold: 'pioche', stone: 'pioche' }[h.r.kind] || 'faucille'; else if (h.r && h.r.kind === 'fish' && M.some((u) => u.t === 'pecheur')) c = 'faucille';
     }
     if (c !== this.cc) { this.cc = c; st.cursor = CURSEURS[c]; }
   },
