@@ -7,9 +7,10 @@
 const TOUR = 4, EMPREINTE = 25; // pas par tour ; tours entre deux vérifications
 const RES_T = { frais: 4000, hote: 6000, elu: 900, absent: 20000, charge: 75000, bat: 900, souffle: 55 }; // délais en millisecondes
 const octets = (o) => { const t = typeof o === 'string' ? o : JSON.stringify(o); let n = t.length; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); if (c > 127) n += c > 2047 ? 2 : 1; } return n; };
-/* listes de numéros : écarts successifs en base 36 */
-const serreIds = (a) => 'i' + a.slice().sort((x, y) => x - y).map((v, i, t) => (i ? v - t[i - 1] : v).toString(36)).join(',');
-const ouvreIds = (t) => { let v = 0; return t.length < 2 ? [] : t.slice(1).split(',').slice(0, 600).map((q) => (v += parseInt(q, 36))).filter(Number.isFinite); };
+/* listes de numéros : écarts successifs, un signe par écart le plus souvent, pour que l'ordre donné à 400 unités tienne dans un message */
+const SIGNES = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$%()*+-./:;=?@[]^_{|}~', BASE = SIGNES.length >> 1; // les BASE derniers signes annoncent une suite
+const serreIds = (a) => 'i' + a.slice().sort((x, y) => x - y).map((v, i, t) => { let d = i ? v - t[i - 1] : v, s = SIGNES[d % BASE]; while ((d = Math.floor(d / BASE)) > 0) s = SIGNES[BASE + (d % BASE)] + s; return s; }).join('');
+const ouvreIds = (t) => { const r = []; let v = 0, d = 0; for (let i = 1; i < t.length && r.length < 600; i++) { const k = SIGNES.indexOf(t[i]); if (k < 0) break; if (k >= BASE) { d = d * BASE + k - BASE; continue; } v += d * BASE + k; d = 0; r.push(v); } return r; };
 const emballe = (a) => a.map((v) => (Array.isArray(v) && v.length && v.every(Number.isInteger) ? { i: serreIds(v) } : v && typeof v === 'object' && !Array.isArray(v) && typeof v.x === 'number' ? { ...v, x: Math.round(v.x * 100) / 100, z: Math.round(v.z * 100) / 100 } : v));
 const deballe = (a) => a.map((v) => (v && typeof v === 'object' && typeof v.i === 'string' && v.i[0] === 'i' ? ouvreIds(v.i) : v));
 async function comprime(t) { // texte -> base 64, compressé quand l'appareil sait le faire

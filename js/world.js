@@ -146,29 +146,29 @@ class World {
   /* pass : 0 bloqué, 1 libre, 2 mur à enfoncer (si breach) */
   pass(k, owner, own) { if (this.solid[k]) return 0; const w = this.wall[k]; if (!w) return 1; if (w === 2 && own(this.occ[k], owner)) return 1; return 0; }
   /* A* vers un rectangle [x0,z0,x1,z1] (en cases), atteint à une case près. Retourne une liste de points ; .ok indique si le but est atteint. */
-  path(sx, sz, rect, reach, owner, own, breach, mer) { // mer : route d'un navire
-    const lim = mer || this.reachable(sx, sz, rect, reach) ? 9000 : breach ? 5000 : 500, pass = mer ? (m) => this.nav[m] && !this.wall[m] : (m) => this.pass(m, owner, own); // avant tout : zones() emprunte la même mémoire de travail
+  path(sx, sz, rect, reach, owner, own, breach, mer, max = 1e9) { // mer : route d'un navire
+    const lim = mer === 2 ? n0(this.n) : mer || this.reachable(sx, sz, rect, reach) ? 9000 : breach ? 5000 : 500, borne = Math.min(lim, max), pass = mer ? (m) => this.nav[m] && !this.wall[m] : (m) => this.pass(m, owner, own); // avant tout : zones() emprunte la même mémoire de travail
     const n = this.n, S = World.scratch(n), st = ++S.stamp;
     const si = clamp(Math.floor(sx), 0, n - 1), sj = clamp(Math.floor(sz), 0, n - 1);
     const [x0, z0, x1, z1] = rect;
     const H = (i, j) => { const dx = Math.max(x0 - i, 0, i - x1), dz = Math.max(z0 - j, 0, j - z1); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-    const { g, from, mark, closed, heapK, heapF } = S; let len = 0;
+    const { g, from, mark, closed, heapK, heapF } = S, wall = this.wall, solid = mer ? S.rien : this.solid; let len = 0; if (mer) for (let k = 0; k < solid.length; k++) solid[k] = this.nav[k] ? 0 : 1;
     const push = (k, f) => { let c = len++; while (c > 0) { const p = (c - 1) >> 1; if (heapF[p] <= f) break; heapF[c] = heapF[p]; heapK[c] = heapK[p]; c = p; } heapF[c] = f; heapK[c] = k; };
     const pop = () => { const r = heapK[0]; len--; const f = heapF[len], k = heapK[len]; let c = 0; for (;;) { let m = 2 * c + 1; if (m >= len) break; if (m + 1 < len && heapF[m + 1] < heapF[m]) m++; if (heapF[m] >= f) break; heapF[c] = heapF[m]; heapK[c] = heapK[m]; c = m; } heapF[c] = f; heapK[c] = k; return r; };
     const start = sj * n + si; g[start] = 0; mark[start] = st; from[start] = -1; push(start, H(si, sj));
     let best = start, bestH = H(si, sj), it = 0, ok = false;
-    while (len > 0 && it++ < lim) {
+    while (len > 0 && it++ < borne) {
       const k = pop(); if (closed[k] === st) continue; closed[k] = st;
-      const i = k % n, j = (k / n) | 0, h = H(i, j);
+      const i = k % n, j = (k / n) | 0, h = H(i, j), gk = g[k];
       if (h < bestH) { bestH = h; best = k; }
       if (Math.max(Math.max(x0 - i, 0, i - x1), Math.max(z0 - j, 0, j - z1)) <= reach) { best = k; ok = true; break; }
       for (let d = 0; d < 8; d++) {
         const di = DX[d], dj = DZ[d], a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue;
         const m = b * n + a; if (closed[m] === st) continue;
-        let cost = d < 4 ? 1 : 1.414;
-        if (!pass(m)) { if (breach && this.wall[m] && !this.solid[m] && d < 4 && this.breakable(this.occ[m], owner)) cost += 14; else continue; }
-        else if (d >= 4 && (!pass(j * n + a) || !pass(b * n + i))) continue;
-        const ng = g[k] + cost; if (mark[m] === st && g[m] <= ng) continue;
+        let cost = d < 4 ? 1 : 1.414, c = 0;
+        if (solid[m] || (wall[m] && !pass(m))) { if (breach && this.wall[m] && !this.solid[m] && d < 4 && this.breakable(this.occ[m], owner)) cost += 14; else continue; }
+        else if (d >= 4 && (solid[c = j * n + a] || (wall[c] && !pass(c)) || solid[c = b * n + i] || (wall[c] && !pass(c)))) continue;
+        const ng = gk + cost; if (mark[m] === st && g[m] <= ng) continue;
         mark[m] = st; g[m] = ng; from[m] = k; push(m, ng + H(a, b) * 1.15);
       }
     }
@@ -176,13 +176,14 @@ class World {
     const pts = cells.map((k) => [(k % n) + 0.5, ((k / n) | 0) + 0.5]);
     const out = []; let cur = [sx, sz], a = 0;
     while (a < pts.length - 1) { let b = Math.min(pts.length - 1, a + 14); while (b > a + 1 && !this.clear(cur, pts[b], owner, own, mer)) b--; out.push(pts[b]); cur = pts[b]; a = b; }
-    out.ok = ok; return out;
+    out.ok = ok; this.effort = (this.effort || 0) + it; return out;
   }
   clear(a, b, owner, own, mer) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = MM.hypot(dx, dz) || 1, ox = (-dz / L) * 0.32, oz = (dx / L) * 0.32, s = Math.ceil(L / 0.3), n = this.n;
     for (let q = 0; q <= s; q++) { const x = a[0] + (dx * q) / s, z = a[1] + (dz * q) / s; for (const e of [-1, 1]) { const i = Math.floor(x + ox * e), j = Math.floor(z + oz * e); if (!this.inside(i, j) || !(mer ? this.nav[j * n + i] && !this.wall[j * n + i] : this.pass(j * n + i, owner, own))) return false; } }
     return true;
   }
-  static scratch(n) { const N = n * n; if (!World._s || World._s.N !== N) World._s = { N, stamp: 0, g: new Float32Array(N), from: new Int32Array(N), mark: new Int32Array(N), closed: new Int32Array(N), heapK: new Int32Array(N * 8), heapF: new Float32Array(N * 8) }; return World._s; }
+  static scratch(n) { const N = n * n; if (!World._s || World._s.N !== N) World._s = { N, stamp: 0, g: new Float32Array(N), from: new Int32Array(N), mark: new Int32Array(N), closed: new Int32Array(N), heapK: new Int32Array(N * 8), heapF: new Float32Array(N * 8), rien: new Uint8Array(N) }; return World._s; }
 }
+const n0 = (n) => n * n; // navires des parties v >= 9 : la mer entière s'il le faut, car la route existe ; les anciennes s'arrêtaient à 9000 cases
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];

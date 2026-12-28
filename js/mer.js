@@ -49,6 +49,7 @@ Object.assign(Sim.prototype, {
   cap(u, rect, reach) { // route sur l'eau ; vers la terre, on vise l'eau la plus proche
     const w = this.world, n = w.n, Z = w.nzones(), zone = w.nzoneAt(u.x, u.z); let ok = false; for (let j = Math.max(0, rect[1] - reach); j <= Math.min(n - 1, rect[3] + reach) && !ok; j++) for (let i = Math.max(0, rect[0] - reach); i <= Math.min(n - 1, rect[2] + reach); i++) if (Z[j * n + i] === zone) { ok = true; break; }
     if (!ok) { const c = zone ? w.versEau((rect[0] + rect[2] + 1) / 2, (rect[1] + rect[3] + 1) / 2, zone) : null; if (!c) { u.path = []; u.path.ok = false; u.pi = 0; return false; } const i = Math.floor(c[0]), j = Math.floor(c[1]); rect = [i, j, i, j]; reach = 0; }
+    if (this.file) return this.demandeMer(u, rect, reach, ok);
     u.path = w.path(u.x, u.z, rect, reach, u.o, this.own, false, true); u.pi = 0; u.path.ok = u.path.ok && ok; return u.path.ok;
   },
   accoste(u, b, st) { if (this.dist(u, b) < 2.2) { u.path = null; return true; } u.act = 0; if (!u.path) this.cap(u, [b.i, b.j, b.i + b.s - 1, b.j + b.s - 1], 1); if (this.step(u, st.speed)) { u.path = null; u.fail = (u.fail || 0) + 1; } return false; },

@@ -166,13 +166,13 @@ const REGLES = {
   merv: { t: 'Merveille debout pendant', d: 4, o: [[2, '2 min'], [4, '4 min'], [8, '8 min']], si: 'merveille' },
   allies: { t: 'Victoire partagée entre alliés', d: 1, o: [[1, 'Oui'], [0, 'Non']] },
   paix: { t: 'Paix au départ', d: 0, o: [[0, 'Aucune'], [5, '5 min'], [10, '10 min'], [20, '20 min']] },
-  pop: { t: 'Population maximale', d: 100, o: [[50, '50'], [75, '75'], [100, '100'], [150, '150']] },
+  pop: { t: 'Population maximale', d: 0, o: [[0, 'Selon le nombre de joueurs'], [50, '50'], [75, '75'], [100, '100'], [150, '150']] },
   dep: { t: 'Ressources de départ', d: 1, o: [[1, 'Normales'], [3, 'Riches'], [8, 'Abondantes']], neuf: 1 },
   gis: { t: 'Gisements', d: 1, o: [[0.6, 'Rares'], [1, 'Normaux'], [2, 'Généreux']], neuf: 1 },
   fog: { t: 'Carte', d: 0, o: [[0, 'À explorer'], [1, 'Relief connu'], [2, 'Tout visible']], neuf: 1 },
 };
 const VIC_DEF = ['ko', 'merveille'];
-const regle = (o, k) => (o.r && o.r[k] !== undefined ? o.r[k] : REGLES[k].d), vicOn = (o, k) => (o.vic || VIC_DEF).includes(k);
+const regle = (o, k) => (o.r && o.r[k] !== undefined ? o.r[k] : k === 'pop' && o.seed !== undefined && !(o.v >= 9) ? 100 : REGLES[k].d), vicOn = (o, k) => (o.vic || VIC_DEF).includes(k);
 const OR_TENIR = 90;
 /* Six niveaux, sur l'échelle classique du genre : les deux premiers n'attaquent jamais les premiers, le troisième à l'occasion, les autres tôt et souvent.
    eco : récolte ; don : ressources offertes au départ et à chaque époque ; workers : colons visés par époque ; armee : part de l'armée permise ;
@@ -252,7 +252,8 @@ function UF(t, era, f) { // définition complète d'une unité à une époque, p
   const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; return (_uf[k] = d);
 }
 const PEUPLES = Object.keys(FACTIONS).filter((f) => !FACTIONS[f].vieux);
-const UD = (u) => UF(u.t, u.e, u.f);
+const _ud = {}; // même réponse que UF, sans refabriquer la clé : appelé des milliers de fois par pas
+const UD = (u) => { const a = _ud[u.f] || (_ud[u.f] = {}), b = a[u.t] || (a[u.t] = []); return b[u.e] || (b[u.e] = UF(u.t, u.e, u.f)); };
 const BNAME = { halle: ['Foyer du clan', 'Maison du chef', 'Forum', 'Halle', 'Palais municipal', 'Hôtel de ville', 'Hôtel de ville', 'Centre administratif'], chaumiere: ['Hutte', 'Case', 'Maison', 'Chaumière', 'Maison bourgeoise', 'Logis ouvrier', 'Immeuble', 'Résidence'], grenier: ['Réserve', 'Grenier', 'Grenier', 'Grenier', 'Grange', 'Silo', 'Silo', 'Silo'], scierie: ['Abri à bois', 'Scierie', 'Scierie', 'Scierie', 'Scierie', 'Scierie à vapeur', 'Scierie', 'Scierie'], comptoir: ['Abri de carrière', 'Comptoir minier', 'Comptoir minier', 'Comptoir minier', 'Comptoir minier', 'Mine', 'Mine', 'Mine'], armes: ['Camp de chasse', 'Camp de guerre', 'Caserne', 'Salle d’armes', 'Caserne', 'Caserne', 'Caserne', 'Base d’infanterie'], port: ['Grève aux pirogues', 'Ponton', 'Port', 'Port', 'Port', 'Arsenal', 'Port', 'Port'], haras: ['Enclos', 'Enclos', 'Écuries', 'Haras', 'Haras', 'Haras', 'Usine de blindés', 'Usine de blindés'], tir: ['Champ de tir', 'Champ de tir', 'Champ de tir', 'Champ de tir', 'Stand de tir', 'Stand de tir', 'Stand de tir', 'Stand de tir'], siege: ['Atelier', 'Atelier', 'Atelier de siège', 'Atelier de siège', 'Fonderie de canons', 'Fonderie de canons', 'Arsenal', 'Arsenal'], tour: ['Vigie', 'Vigie', 'Tour de guet', 'Tour de guet', 'Tour bastionnée', 'Tour bastionnée', 'Casemate', 'Tourelle'], sanctuaire: ['Cercle sacré', 'Cercle sacré', 'Temple', 'Sanctuaire', 'Sanctuaire', 'Hospice', 'Hôpital', 'Hôpital'], donjon: ['Donjon', 'Donjon', 'Donjon', 'Donjon', 'Citadelle', 'Fort', 'Bunker', 'Base militaire'], muraille: ['Muraille', 'Muraille', 'Muraille', 'Muraille', 'Muraille', 'Muraille', 'Mur de béton', 'Mur de béton'], forge: ['Forge', 'Forge', 'Forge', 'Forge', 'Forge', 'Aciérie', 'Aciérie', 'Laboratoire'], marche: ['Marché', 'Marché', 'Marché', 'Marché', 'Marché', 'Halles', 'Grand magasin', 'Centre commercial'] };
 /* Noms propres à chaque peuple : la clé est l'époque ; à défaut, le nom général. */
 const BNPEUPLE = {
