@@ -136,7 +136,7 @@ const RESNODES = {
 };
 const FARM_RATE = 0.95;
 const MAPS = {
-  europe: { name: 'Europe', desc: 'Chaque peuple part de sa vraie terre', europe: 1, min: 120, water: 0.1, forest: 0.49, hills: 1, th: [[1.0, 0.94, 1.0], [1.22, 1.0, 1.03], [0.74, 0.78, 0.84]], bois: ['pine', 'oak', 'birch', 'oak'] },
+  europe: { name: 'Europe', desc: 'Chaque peuple part de sa vraie terre', europe: 1, min: 208, water: 0.1, forest: 0.49, hills: 1, th: [[1.0, 0.94, 1.0], [1.22, 1.0, 1.03], [0.74, 0.78, 0.84]], bois: ['pine', 'oak', 'birch', 'oak'] },
   vallee: { name: 'Val de Loire', desc: 'Un fleuve, trois gués à tenir', river: 1, water: 0.16, forest: 0.50, hills: 1.0 },
   lacs: { name: 'Lacs de Mazurie', desc: 'Passages étroits entre les eaux', water: 0.35, forest: 0.47, hills: 0.8 },
   hauts: { name: 'Hautes terres d’Écosse', desc: 'Landes et collines, avantage aux hauteurs', water: 0.12, forest: 0.44, hills: 1.9 },
@@ -186,7 +186,8 @@ const DIFF = {
 /* max : au-delà, les cités de départ se toucheraient */
 const SIZES = {
   petite: { name: 'Petite', n: 72, max: 4, desc: 'Parties courtes, 4 joueurs au plus' }, moyenne: { name: 'Moyenne', n: 96, max: 6, desc: '6 joueurs au plus' },
-  grande: { name: 'Grande', n: 120, max: 8, desc: 'Jusqu’à 8 joueurs' }, immense: { name: 'Immense', n: 144, max: 8, desc: 'Jusqu’à 8 joueurs, longues marches' },
+  grande: { name: 'Grande', n: 120, max: 8, desc: 'Jusqu’à 8 joueurs' }, immense: { name: 'Vaste', n: 144, max: 8, desc: 'Jusqu’à 8 joueurs, longues marches' },
+  tresgrande: { name: 'Très grande', n: 208, max: 8, desc: 'Jusqu’à 8 joueurs, un vrai continent à parcourir' },
 };
 
 /* ---------- formes des unités selon l'époque ----------

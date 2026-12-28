@@ -1,10 +1,12 @@
 /* European Empire — carte d'Europe : vraies côtes, montagnes, fleuves et un départ par peuple, chez lui. Aucune dépendance à l'affichage.
    Le tracé vient de europe_trace.js. La graine ne change que les bois et les gisements. */
 'use strict';
+let EUROPE_T = EUROPE_V[1]; // tracé en service ; les parties d'avant la version 4 gardent le premier
 const EUROPE = {
+  regle(o) { EUROPE_T = EUROPE_V[o.v >= 4 ? 1 : 0]; },
   /* distance à la côte en cases : positive à terre, négative en mer */
-  cote: (() => { let G = null; const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
-    const N = EUROPE_T.n, w = N + 1; if (!G) { G = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
+  cote: (() => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
+    const N = EUROPE_T.n, w = N + 1; let G = EUROPE_T.g; if (!G) { G = EUROPE_T.g = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
     const x = clamp(u * N, 0, N - 0.001), z = clamp(v * N, 0, N - 0.001), i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j, k = j * w + i; return (G[k] * (1 - a) + G[k + 1] * a) * (1 - b) + (G[k + w] * (1 - a) + G[k + w + 1] * a) * b;
   }; })(),
   /* distance d'un point à une ligne brisée, et longueur parcourue jusque-là */

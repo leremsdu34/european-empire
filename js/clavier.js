@@ -76,7 +76,7 @@ Object.assign(UI, {
   bord(dt) { // la vue glisse quand la souris touche le bord de l'écran
     if (!this.souris || !G.opt.bord || this.sx < 0 || !document.hasFocus()) return; const w = innerWidth, h = innerHeight, b = 5, x = this.sx <= b ? 1 : this.sx >= w - 1 - b ? -1 : 0, y = this.sy <= b ? 1 : this.sy >= h - 1 - b ? -1 : 0; if (x || y) G.pan(x * 760 * dt, y * 760 * dt);
   },
-  zoom(e) { const v = G.R.view, d0 = v.d, k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0012), d1 = clamp(d0 * k, 6.5, G.R.w < G.R.h ? 40 : 46), g = G.R.ground3(e.clientX, e.clientY); if (Math.hypot(g.x - v.x, g.z - v.z) < d0 * 3) { v.x += (g.x - v.x) * (1 - d1 / d0); v.z += (g.z - v.z) * (1 - d1 / d0); } v.d = d1; },
+  zoom(e) { const v = G.R.view, d0 = v.d, k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0012), d1 = clamp(d0 * k, 6.5, G.R.dmax()), g = G.R.ground3(e.clientX, e.clientY); if (Math.hypot(g.x - v.x, g.z - v.z) < d0 * 3) { v.x += (g.x - v.x) * (1 - d1 / d0); v.z += (g.z - v.z) * (1 - d1 / d0); } v.d = d1; },
   /* ---------- application pour ordinateur ---------- */
   async appli() { // bouton d'installation, seulement là où l'application Claude pour ordinateur le propose
     try { const d = await window.claude?.use?.('desktop'); if (!d) return; if (d.app) { d.app.dock.setIcon(icone()).catch(() => {}); return; } const s = await d.install.state(); if (s === 'available' || (s === 'installed' && d.install.open)) { this.inst = { s, d }; if (G.state === 'menu' && $('m-i')) G.home(); } } catch (_) { /* ailleurs, rien à proposer */ }

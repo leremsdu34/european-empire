@@ -34,13 +34,13 @@ function makeNoise(rng) {
 
 class World {
   constructor(o) { // o : {n, map, seed, players, v} ; v : version du tracé, absente des parties d'avant le 28/12/2026, qui doivent retrouver leur carte à l'identique
-    this.o = o; MM = o.v >= 3 ? EXACT : Math;
+    this.o = o; MM = o.v >= 3 ? EXACT : Math; if (MAPS[o.map].europe) EUROPE.regle(o);
     if (MAPS[o.map].europe) { this.generate(o, o.seed); for (const ile of [false, true]) this.relie(this.starts.concat(this.cairns).filter((t) => !!t.ile === ile), true); return; } // les îles restent des îles
     for (let tries = 0; ; tries++) { this.generate(o, o.seed + tries * 7919); if (this.connected()) break; if (o.v && tries > 0) { this.relie(); if (this.connected()) break; } if (tries > 12) break; }
   }
   generate(o, seed) {
     this.zdirty = true;
-    const M = MAPS[o.map], n = this.n = Math.max(o.n, M.min || 0), rng = new Rng(seed);
+    const M = MAPS[o.map], n = this.n = Math.max(o.n, (M.europe && !(o.v >= 4) ? 120 : M.min) || 0), rng = new Rng(seed);
     const nz = makeNoise(rng), nf = makeNoise(rng), nh = makeNoise(rng);
     this.h = new Float32Array((n + 1) * (n + 1));
     this.water = new Uint8Array(n * n); this.solid = new Uint8Array(n * n); // relief infranchissable + gisements
