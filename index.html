@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>European Empire</title>
+<meta name="description" content="Jeu de stratégie en temps réel en 3D : mène un empire d’Europe de l’âge de pierre à aujourd’hui. Gratuit, sur téléphone, tablette et ordinateur.">
+<meta property="og:title" content="European Empire">
+<meta property="og:description" content="Jeu de stratégie en temps réel en 3D : mène un empire d’Europe de l’âge de pierre à aujourd’hui. Gratuit, sur téléphone, tablette et ordinateur.">
+<meta name="theme-color" content="#2b1521">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="European Empire">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/pleine-512.png">
+<link rel="stylesheet" href="polices/polices.css">
+<link rel="stylesheet" href="style.css">
+<style>#m-l{display:none}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-food" viewBox="0 0 24 24"><path fill="#e9bb45" d="M12 22V9"/><path stroke="#c98f25" stroke-width="2" d="M12 22V6"/><g fill="#f0c653"><ellipse cx="12" cy="4.500" rx="2.200" ry="3.500"/><ellipse cx="8" cy="8.500" rx="2" ry="3.300" transform="rotate(-35 8 8.500)"/><ellipse cx="16" cy="8.500" rx="2" ry="3.300" transform="rotate(35 16 8.500)"/><ellipse cx="8" cy="14" rx="2" ry="3.300" transform="rotate(-35 8 14)"/><ellipse cx="16" cy="14" rx="2" ry="3.300" transform="rotate(35 16 14)"/></g></symbol>
+  <symbol id="i-wood" viewBox="0 0 24 24"><g transform="rotate(-20 12 12)"><rect x="3" y="12.500" width="16" height="7" rx="3.500" fill="#8a5630"/><rect x="5" y="5" width="16" height="7" rx="3.500" fill="#a86b3c"/><circle cx="19" cy="16" r="3.500" fill="#e2b27a"/><circle cx="19" cy="16" r="1.500" fill="#a86b3c"/><circle cx="21" cy="8.500" r="3" fill="#e9bf8a"/></g></symbol>
+  <symbol id="i-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="17" rx="8.500" ry="4.500" fill="#b9801c"/><ellipse cx="12" cy="14.500" rx="8.500" ry="4.500" fill="#f3c33a"/><ellipse cx="12" cy="11.500" rx="8.500" ry="4.500" fill="#b9801c"/><ellipse cx="12" cy="9" rx="8.500" ry="4.500" fill="#ffd95e"/><ellipse cx="12" cy="9" rx="5" ry="2.300" fill="#e0a92b"/></symbol>
+  <symbol id="i-stone" viewBox="0 0 24 24"><path fill="#8b9198" d="M3 19 5 10l6-4 8 3 3 10z"/><path fill="#c2c7cb" d="m5 10 6-4 8 3-7 3z"/><path fill="#a5abb0" d="m12 12 7-3 3 10H13z"/></symbol>
+  <symbol id="i-pop" viewBox="0 0 24 24"><g fill="#f4e9d2"><circle cx="9" cy="8" r="4"/><path d="M1.500 21c0-5 3-8 7.500-8s7.500 3 7.500 8z"/><circle cx="17" cy="9" r="3" opacity=".6"/><path opacity=".6" d="M17 13.500c3.500 0 5.500 2.500 5.500 6.500H18c0-3-.8-5-2.500-6.300z"/></g></symbol>
+  <symbol id="i-army" viewBox="0 0 24 24"><g stroke="#f4e9d2" stroke-width="2.200" stroke-linecap="round" fill="none"><path d="M4 4l12 12M20 4 8 16M5.500 13.500l5 5M18.500 13.500l-5 5M8 16l-3.500 3.500M16 16l3.500 3.500"/></g></symbol>
+  <symbol id="i-idle" viewBox="0 0 24 24"><g fill="none" stroke="#f4e9d2" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 15 9M11 4c4 0 7 2 9 6-3-1-5-1-7 1z" fill="#f4e9d2" fill-opacity=".25"/></g></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" fill="none" stroke="#f4e9d2" stroke-width="2.200" stroke-dasharray="4 3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2.200" stroke-linejoin="round" d="M3 12 12 4l9 8M6 10v10h12V10M10 20v-6h4v6"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2.200" stroke-linejoin="round" d="M4 5h16v11h-8l-5 4v-4H4zM8 9.500h8M8 12.500h5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="#f4e9d2" d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 13 4.500 4.500L19 7"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path fill="#4fc0a8" d="M7 4h12l-3 4 3 4H7z"/><path stroke="#f4e9d2" stroke-width="2.200" stroke-linecap="round" d="M6 3v18"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#f4e9d2"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-tech" viewBox="0 0 24 24"><path fill="#f4e9d2" d="M5 3h11l3 3v15H5z"/><path stroke="#7a4b52" stroke-width="1.800" d="M8 9h8M8 12.500h8M8 16h5"/></symbol>
+  <symbol id="i-era" viewBox="0 0 24 24"><path fill="#ffd95e" d="M3 18 2 7l5.500 4L12 4l4.500 7L22 7l-1 11z"/><path fill="#b9801c" d="M3 19h18v2.500H3z"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol>
+</svg>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="res"></div>
+    <div id="tr">
+      <button id="b-dip" class="rb" aria-label="Diplomatie"><svg><use href="#i-talk"/></svg><i id="mailn" hidden></i></button>
+      <button id="b-pause" class="rb" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    </div>
+  </div>
+  <div id="gauche">
+    <div id="att" role="status" hidden><span></span><button class="btn" hidden></button></div>
+    <div id="quest" hidden><p id="qt"></p><button id="qx" aria-label="Masquer les conseils"><svg><use href="#i-x"/></svg></button></div>
+    <div id="but"></div>
+    <div id="toasts" aria-live="polite"></div>
+  </div>
+  <div id="side">
+    <button id="b-army" class="rb" aria-label="Sélectionner toute l’armée"><svg><use href="#i-army"/></svg><i id="armyn"></i></button>
+    <button id="b-idle" class="rb" aria-label="Colon inactif suivant"><svg><use href="#i-idle"/></svg><i id="idlen"></i></button>
+    <button id="b-box" class="rb" aria-label="Sélection par cadre"><svg><use href="#i-box"/></svg></button>
+    <button id="b-home" class="rb" aria-label="Aller au bâtiment principal"><svg><use href="#i-home"/></svg></button>
+    <div id="grp"></div>
+  </div>
+  <canvas id="mini" width="220" height="220" aria-label="Carte"></canvas>
+  <div id="panel" hidden>
+    <div id="ph"></div>
+    <div id="tabs" hidden></div>
+    <div id="cmd"></div>
+  </div>
+  <div id="place" hidden><p id="plt"></p><button id="pl-no" class="btn"><svg><use href="#i-x"/></svg>Annuler</button><button id="pl-ok" class="btn go"><svg><use href="#i-ok"/></svg>Bâtir ici</button></div>
+  <div id="sbox" hidden></div>
+</div>
+
+<div id="tip" hidden></div>
+<section id="menu" class="scr"></section>
+<section id="talk" class="scr" hidden></section>
+<section id="modal" class="scr" hidden></section>
+<div id="load"><p>L’Europe s’éveille…</p></div>
+
+<script src="js/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/economie.js"></script>
+<script src="js/dip.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/mer.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/models.js"></script>
+<script src="js/batir.js"></script>
+<script src="js/formes.js"></script>
+<script src="js/ed_france.js"></script>
+<script src="js/ed_angleterre.js"></script>
+<script src="js/ed_italie.js"></script>
+<script src="js/ed_allemagne.js"></script>
+<script src="js/ed_espagne.js"></script>
+<script src="js/ed_grece.js"></script>
+<script src="js/ed_autriche.js"></script>
+<script src="js/ed_russie.js"></script>
+<script src="js/navires.js"></script>
+<script src="js/flotte.js"></script><script src="js/ports.js"></script>
+<script src="js/corps.js"></script>
+<script src="js/troupes.js"></script>
+<script src="js/buste.js"></script>
+<script src="js/tenues.js"></script>
+<script src="js/dirigeants.js"></script>
+<script src="js/metiers.js"></script><script src="js/blasons.js"></script>
+<script src="js/films.js"></script><script src="js/film.js"></script><script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ordres.js"></script><script src="js/etat.js"></script><script src="js/reseau.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/clavier.js"></script><script src="js/salon.js"></script>
+<script src="js/main.js"></script>
+<script src="js/web.js"></script>
+</body>
+</html>

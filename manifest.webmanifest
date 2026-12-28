@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "European Empire",
+  "short_name": "European Empire",
+  "description": "Mène un empire d’Europe de l’âge de pierre à aujourd’hui.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#2b1521",
+  "theme_color": "#2b1521",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
