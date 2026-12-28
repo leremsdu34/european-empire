@@ -1,4 +1,4 @@
-/* European Empire — métiers : le bandeau du bas montre l'insigne de ce que fait chaque colon. */
+/* European Empire — métiers : le bandeau du bas montre l'insigne de ce que fait chaque villageois. */
 'use strict';
 const METIERS = {
   bois: { n: ['Bûcheron'], c: '#6f8f4a' }, or: { n: ['Orpailleur', 'Mineur', 'Mineur', 'Mineur', 'Mineur', 'Mineur', 'Mineur', 'Mineur'], c: '#c9962b' }, pierre: { n: ['Carrier'], c: '#8d949b' },

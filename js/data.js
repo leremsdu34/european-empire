@@ -52,7 +52,7 @@ const FACTIONS = {
 
 /* cls : work, inf, arch, cav, siege, heal — bonus = multiplicateur de dégâts selon la classe visée ('bld' = bâtiment) */
 const UNITS = {
-  colon: { name: 'Colon', cls: 'work', era: 0, cost: { food: 50 }, time: 11, hp: 35, atk: 3, rate: 1.5, range: 0.6, arm: [0, 0], speed: 1.75, los: 5, from: 'halle', desc: 'Récolte, bâtit et répare.' },
+  colon: { name: 'Villageois', cls: 'work', era: 0, cost: { food: 50 }, time: 11, hp: 35, atk: 3, rate: 1.5, range: 0.6, arm: [0, 0], speed: 1.75, los: 5, from: 'halle', desc: 'Récolte, bâtit et répare.' },
   eclaireur: { name: 'Éclaireur', cls: 'cav', era: 0, cost: { food: 80 }, time: 14, hp: 60, atk: 4, rate: 1.6, range: 0.7, arm: [0, 1], speed: 3.5, los: 9, from: 'halle', desc: 'Très rapide, voit loin. Idéal pour percer la brume.' },
   lancier: { name: 'Lancier', cls: 'inf', era: 0, cost: { food: 35, wood: 25 }, time: 12, hp: 55, atk: 5, rate: 1.6, range: 1.0, arm: [0, 0], speed: 1.9, los: 6, bonus: { cav: 3 }, from: 'armes', desc: 'Redoutable contre la cavalerie.' },
   epeiste: { name: 'Épéiste', cls: 'inf', era: 1, cost: { food: 55, gold: 20 }, time: 14, hp: 75, atk: 9, rate: 1.5, range: 0.65, arm: [2, 1], speed: 1.85, los: 6, bonus: { bld: 1.6 }, from: 'armes', desc: 'Infanterie solide, bonne contre lanciers et bâtiments.' },
@@ -85,12 +85,12 @@ const UNITS = {
 };
 
 const BUILDINGS = {
-  halle: { name: 'Halle', size: 4, era: 0, reqEra: 3, cost: { wood: 300, stone: 120 }, time: 90, hp: 2200, pop: 10, los: 9, drop: RES, atk: 7, range: 7, rate: 1.8, h: 4.2, desc: 'Cœur de la cité : forme les colons, reçoit toutes les ressources.' },
+  halle: { name: 'Halle', size: 4, era: 0, reqEra: 3, cost: { wood: 300, stone: 120 }, time: 90, hp: 2200, pop: 10, los: 9, drop: RES, atk: 7, range: 7, rate: 1.8, h: 4.2, desc: 'Cœur de la cité : forme les villageois, reçoit toutes les ressources.' },
   chaumiere: { name: 'Chaumière', size: 2, era: 0, cost: { wood: 35 }, time: 14, hp: 480, pop: 6, los: 4, h: 1.9, desc: '+6 places de population.' },
   grenier: { name: 'Grenier', size: 2, era: 0, cost: { wood: 70 }, time: 18, hp: 600, los: 5, drop: ['food'], h: 2.1, desc: 'Dépôt de vivres. À placer près des baies, du gibier et des champs.' },
   scierie: { name: 'Scierie', size: 2, era: 0, cost: { wood: 70 }, time: 18, hp: 600, los: 5, drop: ['wood'], h: 1.8, desc: 'Dépôt de bois. À placer contre la forêt.' },
   comptoir: { name: 'Comptoir minier', size: 2, era: 0, cost: { wood: 70 }, time: 18, hp: 600, los: 5, drop: ['gold', 'stone'], h: 1.8, desc: 'Dépôt d’or et de pierre.' },
-  champ: { name: 'Champ', size: 3, era: 0, cost: { wood: 45 }, time: 9, hp: 200, los: 2, food: 320, flat: true, h: 0.4, desc: 'Source de vivres pour un colon. Se resème tout seul.' },
+  champ: { name: 'Champ', size: 3, era: 0, cost: { wood: 45 }, time: 9, hp: 200, los: 2, food: 320, flat: true, h: 0.4, desc: 'Source de vivres pour un villageois. Se resème tout seul.' },
   armes: { name: 'Salle d’armes', size: 3, era: 0, cost: { wood: 140 }, time: 28, hp: 1200, los: 6, h: 2.6, mil: true, desc: 'Forme l’infanterie.' },
   palissade: { name: 'Palissade', size: 1, era: 0, cost: { wood: 4 }, time: 4, hp: 260, los: 2, wall: true, h: 1.3, desc: 'Barrière légère. Glisse pour tracer une ligne.' },
   porte: { name: 'Porte', size: 1, era: 0, cost: { wood: 30 }, time: 10, hp: 900, los: 3, gate: true, h: 1.9, desc: 'Laisse passer tes unités. Se pose aussi sur un mur.' },
@@ -110,8 +110,8 @@ const BUILDINGS = {
 
 /* fx est appliqué au joueur : [clé, valeur, 'mul' ou 'add'] */
 const TECHS = {
-  brouettes: { name: 'Brouettes', at: 'halle', era: 1, cost: { food: 150, wood: 75 }, time: 35, fx: [['carry', 5, 'add'], ['workSpeed', 1.12, 'mul']], desc: 'Colons : +5 de charge, +12 % de vitesse.' },
-  tocsin: { name: 'Milice', at: 'halle', era: 0, cost: { food: 60 }, time: 20, fx: [['workAtk', 3, 'add'], ['workHp', 15, 'add']], desc: 'Colons : +3 d’attaque, +15 de vie.' },
+  brouettes: { name: 'Brouettes', at: 'halle', era: 1, cost: { food: 150, wood: 75 }, time: 35, fx: [['carry', 5, 'add'], ['workSpeed', 1.12, 'mul']], desc: 'Villageois : +5 de charge, +12 % de vitesse.' },
+  tocsin: { name: 'Milice', at: 'halle', era: 0, cost: { food: 60 }, time: 20, fx: [['workAtk', 3, 'add'], ['workHp', 15, 'add']], desc: 'Villageois : +3 d’attaque, +15 de vie.' },
   charrue: { name: 'Charrue', at: 'grenier', era: 1, cost: { food: 75, wood: 75 }, time: 25, fx: [['farmFood', 120, 'add'], ['g_food', 1.12, 'mul']], desc: 'Champs : +120 vivres, récolte +12 %.' },
   assolement: { name: 'Assolement', at: 'grenier', era: 3, req: 'charrue', cost: { food: 150, wood: 150 }, time: 35, fx: [['farmFood', 180, 'add'], ['g_food', 1.15, 'mul']], desc: 'Champs : +180 vivres, récolte +15 %.' },
   haches: { name: 'Haches trempées', at: 'scierie', era: 0, cost: { food: 100, wood: 50 }, time: 25, fx: [['g_wood', 1.2, 'mul']], desc: 'Coupe du bois +20 %.' },
@@ -159,10 +159,10 @@ const tailleMin = (map, size) => (SIZES[size].n < (MAPS[map].min || 0) ? Object.
 const joueursMax = (map, size) => Math.min(size ? SIZES[size].max : 8, MAPS[map].max || 8), horsCarte = (map, f) => (MAPS[map].hors || []).includes(f); // certains peuples n'ont pas leur terre sur la carte
 /* règles de partie : réglables à la création et en pause ; les anciennes parties gardent les valeurs par défaut */
 const VICTOIRES = {
-  ko: ['Suprématie', 'Élimine tout : bâtiments et colons de chaque rival'],
+  ko: ['Suprématie', 'Élimine tout : bâtiments et villageois de chaque rival'],
   guerre: ['Guerre', 'Un rival capitule dès que son dernier palais tombe'],
   richesse: ['Richesse', 'Réunis le trésor d’or, puis garde-le 90 secondes'],
-  economie: ['Économie', 'À la fin du temps, la plus grosse économie gagne : réserves, colons, bâtiments et progrès, sans l’armée'],
+  economie: ['Économie', 'À la fin du temps, la plus grosse économie gagne : réserves, villageois, bâtiments et progrès, sans l’armée'],
   merveille: ['Merveille', 'Bâtis ta Merveille et garde-la debout'],
 };
 const REGLES = {
@@ -180,7 +180,7 @@ const VIC_DEF = ['ko', 'merveille'];
 const regle = (o, k) => (o.r && o.r[k] !== undefined ? o.r[k] : k === 'pop' && o.seed !== undefined && !(o.v >= 9) ? 100 : REGLES[k].d), vicOn = (o, k) => (o.vic || VIC_DEF).includes(k);
 const OR_TENIR = 90;
 /* Six niveaux, sur l'échelle classique du genre : les deux premiers n'attaquent jamais les premiers, le troisième à l'occasion, les autres tôt et souvent.
-   eco : récolte ; don : ressources offertes au départ et à chaque époque ; workers : colons visés par époque ; armee : part de l'armée permise ;
+   eco : récolte ; don : ressources offertes au départ et à chaque époque ; workers : villageois visés par époque ; armee : part de l'armée permise ;
    first, rythme : première attaque et délai entre deux, en secondes ; wave, vague : taille de la première attaque et de la plus grosse ;
    declare : peut déclarer la guerre ; attaque : marche sur l'ennemi quand il y a guerre ; meute : assaillants à la fois sur un même peuple au-delà de quatre joueurs */
 const DIFF = {

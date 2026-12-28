@@ -25,7 +25,7 @@ Object.assign(TECHS, {
   ev_composite: evo('Composites', 'forge', '', { food: 300, gold: 320 }, 60, [['armor', 1]], 'Troupes, engins volants et navires : +1 d’armure.'),
   ev_robots: evo('Usines robotisées', 'forge', 'ev_composite', { food: 300, gold: 420 }, 70, [['train', 1.2]], 'Formation des unités +20 %.'),
   ev_carriere: evo('Engins de carrière', 'comptoir', '', { gold: 260, petrole: 60 }, 45, [['g_gold', 1.15], ['g_stone', 1.15]], 'Or et pierre +15 %.'),
-  ev_logistique: evo('Logistique moderne', 'halle', '', { food: 300, gold: 150 }, 45, [['carry', 5], ['workSpeed', 1.1]], 'Colons : +5 de charge, +10 % de vitesse.'),
+  ev_logistique: evo('Logistique moderne', 'halle', '', { food: 300, gold: 150 }, 45, [['carry', 5], ['workSpeed', 1.1]], 'Villageois : +5 de charge, +10 % de vitesse.'),
   ev_urgence: evo('Médecine d’urgence', 'sanctuaire', '', { gold: 260 }, 45, [['heal', 1.4]], 'Soins +40 %.'),
   ev_beton: evo('Béton précontraint', 'donjon', '', { stone: 300, gold: 200 }, 55, [['bldHp', 1.2], ['bldAtk', 6]], 'Bâtiments : +20 % de vie. Défenses : +6 d’attaque.'),
 });

@@ -10,7 +10,7 @@ function aiThink(S, p) {
   const POP_MAX = S.popMax(), reste = ecoReste(S), wk = Math.min(1, D.workers[7] / 38); // wk : un petit peuple bâtit et cherche avec moins de bras
   if (vicOn(S.o, 'richesse') && p.era >= 3 && p.gold > 600) ec.gold = (ec.gold || 0) + p.gold * 0.8; // la richesse se garde
   const spare = (c) => { for (const k in c) if (p[k] - (ec[k] || 0) < c[k]) return false; return true; };
-  // --- formation des colons, passage d'ère
+  // --- formation des villageois, passage d'ère
   if (hall) {
     if (nextEra && saving && S.can(p, nextEra.cost)) S.advance(hall);
     for (const h of B) if (h.t === 'halle' && h.p >= 1 && h.q.length < 1 && work.length < target) S.train(h, 'colon');

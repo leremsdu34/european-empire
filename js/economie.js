@@ -1,5 +1,5 @@
 /* European Empire — victoire par l'économie : à la fin du temps, le peuple à la plus grosse économie gagne.
-   Comptent, à leur coût : réserves, colons et bateaux civils, bâtiments, découvertes et époques franchies. L'armée ne compte pas. */
+   Comptent, à leur coût : réserves, villageois et bateaux civils, bâtiments, découvertes et époques franchies. L'armée ne compte pas. */
 'use strict';
 const coutTotal = (c) => { let s = 0; for (const k in c) s += c[k]; return s; };
 const civil = (t) => UNITS[t].cls === 'work' || (UNITS[t].cls === 'nav' && !UNITS[t].atk);
