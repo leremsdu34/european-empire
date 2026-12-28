@@ -3,6 +3,10 @@
 const TICK = 0.05;
 const ECART = { inf: [1.0, 0.8, 0.62], arch: [1.05, 0.85, 0.72], heal: [0.8, 0.7, 0.6], cav: [1.35, 1.05, 0.85, 0.7], siege: [1.3, 1.05, 0.95], work: [0.5, 0.45, 0.45] }; // distance entre deux escouades : à l'arrêt, en marche, au combat
 function ecart(u) { const d = UD(u); if (AMPLE) return ecartAmple(u, d); return d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : d.eng ? 1.5 : ECART[d.cls]?.[u.t === 'eclaireur' ? 3 : u.act ? 2 : u.mv ? 1 : 0] || 0.55; }
+const LOT = 5, CASES = 8; // file de production : unités identiques regroupées par 5 sur une case, 8 cases par bâtiment
+function lots(q) { // les cases d'une file : place de la première unité et nombre d'unités
+  const r = []; q.forEach((x, i) => { const a = r[r.length - 1], y = q[i - 1]; if (a && x.k === 'u' && y.k === 'u' && x.id === y.id && x.g === y.g && a.n < LOT) a.n++; else r.push({ i, n: 1 }); }); return r;
+}
 class Sim {
   constructor(o) { regime(o); // o : {n,map,seed,diff,factions:[…],human:0}
     this.o = o; this.cles = o.v >= 5; o.players = o.factions.length; this.human = o.human ?? 0; this.hum = o.hum || (this.human >= 0 ? [this.human] : []); // hum : tous les joueurs humains ; human : celui de cet appareil, qui ne change rien au déroulement
@@ -106,7 +110,10 @@ class Sim {
   give(u, ord, queue) { if (queue && u.ord.k !== 'idle') { (u.next = u.next || []).push(ord); return; } u.next = null; this.set(u, ord); }
   set(u, ord) { u.ord = ord; u.path = null; u.sub = 0; u.stuck = 0; u.fail = 0; u.act = 0; u.repath = 0; }
   done(u) { if (u.next && u.next.length) this.set(u, u.next.shift()); else this.set(u, { k: 'idle' }); }
-  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || b.q.length >= 8 || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time, c }); return 'ok'; }
+  placesFile(b, id) { // combien d'unités de ce type la file accepte encore
+    if (!(this.o.v >= 16)) return Math.max(0, CASES - b.q.length); const c = lots(b.q), d = c[c.length - 1], z = d && b.q[d.i]; return Math.max(0, CASES - c.length) * LOT + (z && z.k === 'u' && z.id === id ? LOT - d.n : 0);
+  }
+  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || !this.placesFile(b, id) || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); const L = lots(b.q), d = L[L.length - 1], z = d && b.q[d.i], g = !z ? 1 : z.k === 'u' && z.id === id && d.n < LOT ? z.g : (z.g || 0) + 1; b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time, c, g }); return 'ok'; }
   techState(p, id) { const t = TECHS[id]; if (t.neuf && !this.cles) return 'hidden'; if (p.tech[id] === 2) return 'done'; if (p.tech[id] === 1) return 'busy'; if (t.req && p.tech[t.req] !== 2) return 'hidden'; if (p.era < t.era) return 'era'; return 'ok'; }
   research(b, id) { const p = this.players[b.o]; if (b.p < 1 || this.techState(p, id) !== 'ok') return 'no'; const c = this.cost(p, 'tech', id); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.tech[id] = 1; b.q.push({ k: 'tech', id, t: 0, T: TECHS[id].time, c }); return 'ok'; }
   advance(b) { const p = this.players[b.o], e = p.era + 1; if (b.p < 1 || !ERAS[e] || p.aging || !this.eraReady(p)) return 'no'; const c = this.cost(p, 'era', e); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.aging = 1; b.q.push({ k: 'era', id: e, t: 0, T: ERAS[e].time, c }); return 'ok'; }
