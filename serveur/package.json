@@ -1,9 +1,0 @@
-{
-  "name": "european-empire-parties",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Relais des parties en ligne d'European Empire",
-  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
-  "devDependencies": { "wrangler": "^4.177.0" },
-  "cloudflare": { "bindings": { "ORIGINES": { "description": "Adresse du site du jeu. Laisse la valeur proposée." }, "SALLES": { "description": "Les salles de jeu, une par partie." } } }
-}
