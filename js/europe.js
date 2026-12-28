@@ -1,9 +1,11 @@
 /* European Empire — carte d'Europe : vraies côtes, montagnes, fleuves et un départ par peuple, chez lui. Aucune dépendance à l'affichage.
    Le tracé vient de europe_trace3.js et europe_trace4.js (fleuves) ; les autres servent aux anciennes sauvegardes. La graine ne change que les bois et les gisements. */
 'use strict';
-let EUROPE_T = EUROPE_V[4]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
+// parties v >= 14 : mêmes tracés ; bout dit où finit chaque fleuve (1 : la mer ; 2 + q : le fleuve q, la Saône rejoignant le Rhône ; 0 : hors de la carte, la Volga)
+EUROPE_V[5] = { ...EUROPE_V[4], bout: [1, 1, 1, 0, 1, 1, 1, 1, 9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] };
+let EUROPE_T = EUROPE_V[5]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
 const EUROPE = {
-  regle(o) { EUROPE_T = EUROPE_V[o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; },
+  regle(o) { EUROPE_T = EUROPE_V[o.v >= 14 ? 5 : o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; EUROPE.fins = o.v >= 14; },
   /* distance à la côte en cases : positive à terre, négative en mer */
   cote: (() => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
     const N = EUROPE_T.n, w = N + 1; let G = EUROPE_T.g; if (!G) { G = EUROPE_T.g = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
@@ -25,12 +27,39 @@ const EUROPE = {
     const e = n / EUROPE_T.n, brise = (nz(i / 3.1 + 40, j / 3.1) - 0.5) * 0.7, camp = smooth(8.6, 4.4, near), c = Math.max(EUROPE.cote(i / n, j / n) * e + brise, camp * 2.4 - 0.6, smooth(4.6, 2.2, nearC) * 2.2 - 0.6), plat = Math.min(smooth(8, 14, near), smooth(3, 6, nearC));
     let h = 0.35 + MM.pow(nh(i / 15 + 20, j / 15), 2.2) * 3; if (c > -1) for (const [P, l, H] of EUROPE_T.monts) { const d = EUROPE.ligne(P, i, j, n)[0] / (l * e); if (d < 1.5) h += H * smooth(1.5, 0.1, d) * (0.45 + 0.95 * nz(i / 3.4, j / 3.4 + 9)); }
     h = 0.35 + (h - 0.35) * plat * smooth(0.5, 3.4, c); const mer = EUROPE.fin ? smooth(1.5, -1.3, c) : smooth(0.75, -0.85, c); h = h * (1 - mer) - 1.6 * mer;
+    if (EUROPE.fins) return h; // les fleuves sont creusés ensuite, par lits()
     if (EUROPE.fin) { // fleuves continus et sinueux ; tous les vingt pas, un gué où l'eau n'arrive qu'aux chevilles
       if (c > 0.4) { const x = i + (nz(i / 7 + 80, j / 7) - 0.5) * 6, z = j + (nz(i / 7, j / 7 + 80) - 0.5) * 6; for (let q = 0; q < EUROPE_T.fleuves.length; q++) { const [d0, s] = EUROPE.ligne(EUROPE_T.fleuves[q], x, z, n), d = EUROPE_T.larg ? d0 / EUROPE_T.larg[q] : d0; if (d > 2.2) continue; const m = (EUROPE_T.larg && EUROPE_T.larg[q] < 1 ? s + 10 : s) % 20, g = smooth(1.5, 3, Math.min(m, 20 - m)), r = smooth(2, 0.8, d) * smooth(6, 8.5, near) * smooth(2, 4.5, nearC); h = h * (1 - Math.min(1, r * 1.5)) - (0.112 + 0.74 * g) * r; } }
       return h;
     }
     if (c > 1) for (const P of EUROPE_T.fleuves) { const [d, s] = EUROPE.ligne(P, i, j, n); if (d > 2.2) continue; const m = s % 16, gue = Math.min(m, 16 - m), r = smooth(1.9, 0.75, d) * smooth(0.9, 2.1, gue) * smooth(6, 8.5, near) * smooth(2, 4.5, nearC); h = h * (1 - Math.min(1, r * 1.5)) - 0.85 * r; } // un gué toutes les seize cases
     return h;
+  },
+  /* parties v >= 14 : fleuves étroits, navigables d'un bout à l'autre et ouverts sur leur mer.
+     Le lit suit une file de cases qui se touchent par un côté ; W.fleuve vaut 1 en eau profonde, 2 sur un gué, où passent armées et bateaux. */
+  lits(W, nz) {
+    const n = W.n, A = W.water, F = (W.fleuve = new Uint8Array(n * n)), w = n + 1, T = EUROPE_T, large = new Uint8Array(n * n), fait = [];
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { let ok = 1; for (let b = -1; b <= 1 && ok; b++) for (let a = -1; a <= 1; a++) if (!A[(j + b) * n + i + a]) { ok = 0; break; } large[j * n + i] = ok; }
+    const ecarte = (p, c, R, S) => { const dx = p[0] - c.x, dz = p[1] - c.z, d = MM.hypot(dx, dz); if (d >= S || d < 1e-6) return p; const e = (R + (d * (S - R)) / S) / d; return [c.x + dx * e, c.z + dz * e]; };
+    const place = (x, z) => { let p = [x - (nz(x / 7 + 80, z / 7) - 0.5) * 6, z - (nz(x / 7, z / 7 + 80) - 0.5) * 6]; for (const c of W.cairns) p = ecarte(p, c, 3.8, 7); for (const s of W.starts) p = ecarte(p, s, 9, 15); return p; };
+    const traces = T.fleuves.map((P, q) => { // points serrés, de l'embouchure vers la source
+      const L = q < 5 ? P.slice().reverse() : P, R = []; for (let k = 1; k < L.length; k++) { const ax = L[k - 1][0] * n, az = L[k - 1][1] * n, dx = L[k][0] * n - ax, dz = L[k][1] * n - az, m = Math.ceil(MM.hypot(dx, dz) * 2); for (let t = k === 1 ? 0 : 1; t <= m; t++) R.push(place(ax + (dx * t) / m, az + (dz * t) / m)); } return R;
+    });
+    traces.forEach((R, q) => {
+      if (T.bout && T.bout[q]) { // jusqu'au large, ou jusqu'au fleuve qui le reçoit
+        const [x, z] = R[0]; let b = null, bd = 1e9; const vu = (px, pz) => { const d = MM.hypot(px - x, pz - z); if (d < bd) { bd = d; b = [px, pz]; } };
+        if (T.bout[q] === 1) { for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) if (large[j * n + i]) vu(i + 0.5, j + 0.5); } else for (const p of traces[T.bout[q] - 2]) vu(p[0], p[1]);
+        const m = Math.ceil(bd * 2); for (let t = 1; t <= m; t++) R.unshift([x + ((b[0] - x) * t) / m, z + ((b[1] - z) * t) / m]);
+      }
+      let s = 0, pi = -1, pj = -1; const met = (i, j) => { if (i < 1 || j < 1 || i > n - 2 || j > n - 2) return; const k = j * n + i; if (large[k]) return; const g = s % 13, v = s > 5 && g > 6 && g < 9.2 && !A[k] ? 2 : 1; if (!F[k]) F[k] = v; else if (v === 1 && s < 3) F[k] = 1; };
+      for (let k = 0; k < R.length; k++) { const [x, z] = R[k]; if (k) s += MM.hypot(x - R[k - 1][0], z - R[k - 1][1]); const i = Math.floor(x), j = Math.floor(z); if (i === pi && j === pj) continue;
+        if (pi >= 0) while (i !== pi || j !== pj) { if (Math.abs(i - pi) >= Math.abs(j - pj)) pi += i > pi ? 1 : -1; else pj += j > pj ? 1 : -1; met(pi, pj); } else met((pi = i), (pj = j)); }
+      fait.push(R);
+    });
+    // le sol se creuse au plus près du fil de l'eau, et les berges s'adoucissent autour
+    const D = new Float32Array(w * w).fill(99); for (const R of fait) for (let k = 1; k < R.length; k++) { const [ax, az] = R[k - 1], dx = R[k][0] - ax, dz = R[k][1] - az, L = dx * dx + dz * dz || 1e-6, ci = Math.round(ax), cj = Math.round(az); for (let j = Math.max(0, cj - 4); j <= Math.min(n, cj + 4); j++) for (let i = Math.max(0, ci - 4); i <= Math.min(n, ci + 4); i++) { const t = clamp(((i - ax) * dx + (j - az) * dz) / L, 0, 1), d = MM.hypot(i - ax - dx * t, j - az - dz * t); if (d < D[j * w + i]) D[j * w + i] = d; } }
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i, d = D[k]; if (d > 4) continue; let gue = 0; for (let b = -1; b <= 0; b++) for (let a = -1; a <= 0; a++) if (W.inside(i + a, j + b) && F[(j + b) * n + i + a] === 2) gue = 1; const lit = d < 0.72 ? (gue ? -0.24 : -0.62) + d * (gue ? 0.1 : 0.4) : 0.1 + (d - 0.72) * 0.55; if (W.h[k] > lit) W.h[k] = lit; }
+    for (let k = 0; k < n * n; k++) if (F[k]) { A[k] = 1; W.solid[k] = F[k] === 1 ? 1 : 0; }
   },
   /* seuil de forêt : dense au nord, clairsemée sur la Méditerranée et dans la steppe */
   bois(i, j, n) { const u = i / n, v = j / n; return 0.03 - 0.12 * smooth(0.6, 0.85, v) - 0.1 * smooth(0.7, 0.85, u) * smooth(0.28, 0.42, v) + 0.07 * smooth(0.3, 0.1, v); },

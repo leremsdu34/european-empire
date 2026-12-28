@@ -8,8 +8,9 @@ Object.assign(World.prototype, {
   eaux(seed) {
     const n = this.n, W = this.water, N = (this.nav = new Uint8Array(n * n)); this.nzdirty = true;
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { let ok = 1; for (let b = -1; b <= 1 && ok; b++) for (let a = -1; a <= 1; a++) if (!W[(j + b) * n + i + a]) { ok = 0; break; } N[j * n + i] = ok; }
+    const F = this.fleuve; if (F) for (let k = 0; k < F.length; k++) if (F[k]) N[k] = 1; // un fleuve étroit se remonte d'un bout à l'autre
     // bancs de poissons : tirés à part, après tout le reste, pour que les cartes et les anciennes parties ne changent pas
-    const rng = new Rng(seed ^ 0x3f15a7), Z = this.nzones(), cases = []; for (let k = 0; k < N.length; k++) if (N[k] && this.ntaille[Z[k]] >= MER_MIN) cases.push(k);
+    const rng = new Rng(seed ^ 0x3f15a7), Z = this.nzones(), cases = []; for (let k = 0; k < N.length; k++) if (N[k] && !(F && F[k]) && this.ntaille[Z[k]] >= MER_MIN) cases.push(k);
     const but = Math.min(46, Math.round(cases.length / 26)), pris = []; for (let t = 0; t < but * 12 && pris.length < but; t++) { const k = cases[Math.floor(rng.next() * cases.length)], i = k % n, j = (k / n) | 0; if (this.resAt[k] || pris.some((p) => Math.abs(p[0] - i) + Math.abs(p[1] - j) < 4)) continue; pris.push([i, j]); this.addRes('fish', i, j); }
   },
   nzones() {
@@ -40,7 +41,7 @@ Object.assign(Sim.prototype, {
   libre(u, x, z) { if (!estNavire(u)) return this.free(x, z, u.o); const i = Math.floor(x), j = Math.floor(z), w = this.world, k = j * w.n + i; return w.inside(i, j) && !!w.nav[k] && !w.wall[k]; },
   portOk(o, i, j, vue) { // une rive, sans gisement ni autre bâtiment, et de l'eau devant
     const w = this.world, s = BUILDINGS.port.size, n = w.n; let terre = 0, lo = 99, hi = -99;
-    for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) { const x = i + a, z = j + b; if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1) return false; const k = z * n + x; if (w.occ[k] || w.resAt[k] || (w.solid[k] && !w.water[k])) return false; if (vue && !this.vis[k]) return false; if (!w.water[k]) { terre++; const h = w.height(x + 0.5, z + 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+    for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) { const x = i + a, z = j + b; if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1) return false; const k = z * n + x; if (w.fleuve && w.fleuve[k]) return false; if (w.occ[k] || w.resAt[k] || (w.solid[k] && !w.water[k])) return false; if (vue && !this.vis[k]) return false; if (!w.water[k]) { terre++; const h = w.height(x + 0.5, z + 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
     if (terre < s || hi > 1.15) return false; return w.quai(i, j, s) >= 0;
   },
   placeMer(b, x, z) { // place libre sur l'eau autour du port

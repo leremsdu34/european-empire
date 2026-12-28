@@ -74,7 +74,8 @@ class World {
       this.h[j * (n + 1) + i] = h;
     }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (this.height(i + 0.5, j + 0.5) < -0.12) { this.water[j * n + i] = 1; this.solid[j * n + i] = 1; }
-    const free = (i, j) => i > 0 && j > 0 && i < n - 1 && j < n - 1 && !this.solid[j * n + i];
+    this.fleuve = null; if (M.europe && EUROPE.fins) EUROPE.lits(this, nz); const gue = this.fleuve || this.solid;
+    const free = (i, j) => i > 0 && j > 0 && i < n - 1 && j < n - 1 && !this.solid[j * n + i] && !gue[j * n + i];
     const cluster = (kind, x, z, count, spread) => {
       let k = 0, t = 0; const cells = [[Math.round(x), Math.round(z)]];
       while (k < count && t++ < 300) {

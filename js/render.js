@@ -155,7 +155,7 @@ class Renderer {
     this.S = S; U.uNeige.value = MAPS[S.o.map].neige ? 1 : 0; U.uEurope.value = MAPS[S.o.map].europe ? 1 : 0; const W = S.world, n = W.n, sc = (this.scene = new T3.Scene()); this.sun = this.lights(sc); U.uN.value = n; sc.background = new T3.Color(0x232c3d);
     this.fogA = new Float32Array(n * n); this.fogD = new Uint8Array(n * n * 4); U.uFog.value = new T3.DataTexture(this.fogD, n, n); U.uFog.value.magFilter = U.uFog.value.minFilter = T3.LinearFilter;
     this.data = new Uint8Array(n * n * 4); U.uData.value = new T3.DataTexture(this.data, n, n); U.uData.value.magFilter = U.uData.value.minFilter = T3.LinearFilter;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.data[(j * n + i) * 4 + 1] = clamp(((W.height(i + 0.5, j + 0.5) + 2) / 4) * 255, 0, 255);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const f = W.fleuve && W.fleuve[j * n + i], h = W.height(i + 0.5, j + 0.5); this.data[(j * n + i) * 4 + 1] = clamp(((f ? Math.min(h, f === 1 ? -0.75 : -0.42) : h) + 2) / 4 * 255, 0, 255); }
     this.terrain(W); this.water(n); this.nature(W);
     this.decal = new WeakMap(); this.bm = new Map(); this.um = {}; this.deadU = []; this.falls = [];
     
