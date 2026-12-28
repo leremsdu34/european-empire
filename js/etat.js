@@ -16,6 +16,6 @@ function degeler(d, human) { // d vient d'être lu : il devient la partie, sans 
 const EMP = new Float64Array(1), EMP32 = new Uint32Array(EMP.buffer);
 function empreinte(S) {
   let h = 2166136261; const f = (v) => { EMP[0] = v + 0; h = Math.imul(h ^ EMP32[0], 16777619); h = Math.imul(h ^ EMP32[1], 16777619); h ^= h >>> 15; };
-  f(S.tickN); f(S.rng.s); f(S.nextId); for (const p of S.players) { for (const r of RES) f(p[r]); f(p.pop); f(p.cap); f(p.era); f(p.alive ? 1 : 0); f(p.ai ? 1 : 0); for (const v of p.op) f(v); } for (const l of S.rel) for (const v of l) f(v);
+  f(S.tickN); f(S.rng.s); f(S.nextId); for (const p of S.players) { for (const r of S.cles ? TOUTES : RES) f(p[r]); f(p.pop); f(p.cap); f(p.era); f(p.alive ? 1 : 0); f(p.ai ? 1 : 0); for (const v of p.op) f(v); } for (const l of S.rel) for (const v of l) f(v);
   for (const u of S.units.values()) { f(u.id); f(u.x); f(u.z); f(u.hp); f(u.carry); f(u.o); } for (const b of S.blds.values()) { f(b.id); f(b.hp); f(b.p); f(b.q.length); f(b.i * 1000 + b.j); } return h >>> 0;
 }

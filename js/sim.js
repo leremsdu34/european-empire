@@ -5,7 +5,7 @@ const ECART = { inf: [1.0, 0.8, 0.62], arch: [1.05, 0.85, 0.72], heal: [0.8, 0.7
 function ecart(u) { const d = UD(u); return d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : d.eng ? 1.5 : ECART[d.cls]?.[u.t === 'eclaireur' ? 3 : u.act ? 2 : u.mv ? 1 : 0] || 0.55; }
 class Sim {
   constructor(o) { // o : {n,map,seed,diff,factions:[…],human:0}
-    this.o = o; o.players = o.factions.length; this.human = o.human ?? 0; this.hum = o.hum || (this.human >= 0 ? [this.human] : []); // hum : tous les joueurs humains ; human : celui de cet appareil, qui ne change rien au déroulement
+    this.o = o; this.cles = o.v >= 5; o.players = o.factions.length; this.human = o.human ?? 0; this.hum = o.hum || (this.human >= 0 ? [this.human] : []); // hum : tous les joueurs humains ; human : celui de cet appareil, qui ne change rien au déroulement
     this.world = new World(o); this.n = this.world.n; this.rng = new Rng(o.seed ^ 0x5bd1e995);
     this.t = 0; this.tickN = 0; this.nextId = 1; this.units = new Map(); this.blds = new Map(); this.shots = []; this.ev = []; this.over = null;
     this.players = o.factions.map((f, i) => this.makePlayer(f, i)); this.players.forEach((p) => this.don(p)); if (o.noms) o.noms.forEach((t, i) => { this.players[i].nj = t; });
@@ -21,7 +21,7 @@ class Sim {
       this.addUnit('eclaireur', i, s.x + 2.8, s.z + 2.6); h.rx = s.x; h.rz = s.z + 3.2;
     });
     const fog = regle(o, 'fog'); if (fog && this.human >= 0) { if (fog === 2) for (const i of this.hum) this.players[i].mods.sat = 1; this.vis.fill(1); }
-    this.updateVis();
+    this.updateVis(); if (this.cles && this.human >= 0) { const s = this.world.starts[this.human]; for (const q of this.world.sites) if (!q.gros && MM.hypot(q.x - s.x, q.z - s.z) < 32) for (let b = -2; b < 4; b++) for (let a = -2; a < 4; a++) { const k = (q.j + b) * this.n + q.i + a; if (this.world.inside(q.i + a, q.j + b) && !this.vis[k]) this.vis[k] = 1; } } // les gisements du pays sont connus
   }
   popMax() { return regle(this.o, 'pop'); }
   estHumain(i) { return this.hum.includes(i); }
@@ -31,7 +31,7 @@ class Sim {
     const m = { carry: 10, workSpeed: 1, workAtk: 0, workHp: 0, farmFood: 0, g_food: 1, g_wood: 1, g_gold: 1, g_stone: 1, melee: 0, pierce: 0, armor: 0, rangeArch: 0, infHp: 1, cavHp: 1, cavSpeed: 1, bldHp: 1, bldAtk: 0, heal: 1, train: 1, sat: 0, techCost: 1, houseCost: 1, tax: 1, eco: 1 };
     for (const k in FACTIONS[f].mods) m[k] = FACTIONS[f].mods[k];
     if (!this.estHumain(i) && !this.o.fair) m.eco = DIFF[this.o.diff].eco;
-    const dep = regle(this.o, 'dep'), e0 = this.o.era || 0, st = e0 * 160; for (const g of RES) m['g_' + g] *= MM.pow(1.07, e0); return { i, f, era: e0, food: (220 + st) * dep, wood: (220 + st * 1.4) * dep, gold: (100 + st) * dep, stone: (100 + st * 0.8) * dep, pop: 0, cap: 0, mods: m, tech: {}, price: { food: 100, wood: 100, stone: 130 }, alive: true, ai: !this.estHumain(i) || !!this.o.fair, st: { kills: 0, lost: 0, gathered: 0 }, wonder: 0 };
+    const dep = regle(this.o, 'dep'), e0 = this.o.era || 0, st = e0 * 160; for (const g of RES) m['g_' + g] *= MM.pow(1.07, e0); return { i, f, era: e0, food: (220 + st) * dep, wood: (220 + st * 1.4) * dep, gold: (100 + st) * dep, stone: (100 + st * 0.8) * dep, pop: 0, cap: 0, mods: m, tech: {}, price: { food: 100, wood: 100, stone: 130 }, alive: true, ai: !this.estHumain(i) || !!this.o.fair, st: { kills: 0, lost: 0, gathered: 0 }, wonder: 0, ...(this.cles ? { price: { food: 100, wood: 100, stone: 130, fer: 120, charbon: 130, petrole: 150 }, ...Object.fromEntries(CLES.map((k) => [k, e0 >= 5 && e0 <= CLE_FIN[k] && (k !== 'petrole' || e0 > 5) ? 120 * dep : 0])) } : {}) };
   }
   don(p) { const d = DIFF[this.o.diff].don; if (d && p.ai && !this.o.fair) for (const r of RES) p[r] += d; } // niveaux élevés : ressources offertes aux ordinateurs
   /* ---------- état ---------- */
@@ -72,14 +72,14 @@ class Sim {
   }
   get(id) { return this.units.get(id) || this.blds.get(id); }
   /* ---------- coûts ---------- */
-  cost(p, kind, id) { const c = { ...(kind === 'u' ? UF(id, Math.max(p.era, UNITS[id].era), p.f) : kind === 'b' ? BUILDINGS[id] : kind === 'era' ? ERAS[id] : TECHS[id]).cost }; if (kind === 'b' && id === 'chaumiere') c.wood = Math.round(c.wood * p.mods.houseCost); if (kind === 'tech' && p.mods.techCost !== 1) for (const k in c) c[k] = Math.round(c[k] * p.mods.techCost); return c; }
+  cost(p, kind, id) { const c = { ...(kind === 'u' ? UF(id, Math.max(p.era, UNITS[id].era), p.f) : kind === 'b' ? BUILDINGS[id] : kind === 'era' ? ERAS[id] : TECHS[id]).cost }; if (kind === 'b' && id === 'chaumiere') c.wood = Math.round(c.wood * p.mods.houseCost); if (kind === 'tech' && p.mods.techCost !== 1) for (const k in c) c[k] = Math.round(c[k] * p.mods.techCost); if (this.cles) { if (kind === 'era') Object.assign(c, PASSAGE[id]); if (kind === 'tech') for (const k of CLES) if (c[k] && p.era > CLE_FIN[k]) { c.gold = (c.gold || 0) + c[k]; delete c[k]; } if (kind === 'u') payeCle(c, id, p.era, p.f); } return c; }
   can(p, c) { for (const k in c) if (p[k] < c[k]) return false; return true; }
   pay(p, c, s = 1) { for (const k in c) p[k] -= c[k] * s; }
   count(o, t, done = true) { let n = 0; for (const b of this.blds.values()) if (b.o === o && b.t === t && (!done || b.p >= 1)) n++; return n; }
-  eraTypes(p) { const seen = new Set(); for (const b of this.blds.values()) if (b.o === p.i && b.p >= 1 && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate && !['halle', 'chaumiere', 'champ'].includes(b.t)) seen.add(b.t); return seen.size; }
-  eraReady(p) { const e = ERAS[p.era + 1]; return !!e && this.eraTypes(p) >= e.need; }
+  eraTypes(p) { const seen = new Set(); for (const b of this.blds.values()) if (b.o === p.i && b.p >= 1 && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate && !['halle', 'chaumiere', 'champ'].includes(b.t) && !BUILDINGS[b.t].cle && b.t !== 'centrale') seen.add(b.t); return seen.size; }
+  eraReady(p) { const e = ERAS[p.era + 1]; return !!e && !this.manque(p); }
   canPlace(t, o, i, j, vue) { // vue : refuser ce que le joueur de cet appareil n'a pas exploré
-    const d = BUILDINGS[t], w = this.world, s = d.size; let lo = 99, hi = -99; const port = t === 'port'; if (port && !this.portOk(o, i, j, vue)) return false;
+    const d = BUILDINGS[t], w = this.world, s = d.size; let lo = 99, hi = -99; if (!this.posable(t, i, j)) return false; const port = t === 'port'; if (port && !this.portOk(o, i, j, vue)) return false;
     if (d.gate && w.inside(i, j)) { const b = this.blds.get(w.occ[j * w.n + i]); if (b && b.o === o && BUILDINGS[b.t].wall) return true; }
     if (!port) for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) { const x = i + a, z = j + b; if (x < 1 || z < 1 || x >= w.n - 1 || z >= w.n - 1) return false; const k = z * w.n + x; if (w.solid[k] || w.occ[k]) return false; if (vue && !this.vis[k]) return false; const h = w.height(x + 0.5, z + 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo > 1.1) return false;
@@ -105,11 +105,11 @@ class Sim {
   give(u, ord, queue) { if (queue && u.ord.k !== 'idle') { (u.next = u.next || []).push(ord); return; } u.next = null; this.set(u, ord); }
   set(u, ord) { u.ord = ord; u.path = null; u.sub = 0; u.stuck = 0; u.fail = 0; u.act = 0; u.repath = 0; }
   done(u) { if (u.next && u.next.length) this.set(u, u.next.shift()); else this.set(u, { k: 'idle' }); }
-  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || b.q.length >= 8 || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time }); return 'ok'; }
-  techState(p, id) { const t = TECHS[id]; if (p.tech[id] === 2) return 'done'; if (p.tech[id] === 1) return 'busy'; if (t.req && p.tech[t.req] !== 2) return 'hidden'; if (p.era < t.era) return 'era'; return 'ok'; }
-  research(b, id) { const p = this.players[b.o]; if (b.p < 1 || this.techState(p, id) !== 'ok') return 'no'; const c = this.cost(p, 'tech', id); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.tech[id] = 1; b.q.push({ k: 'tech', id, t: 0, T: TECHS[id].time }); return 'ok'; }
-  advance(b) { const p = this.players[b.o], e = p.era + 1; if (b.p < 1 || !ERAS[e] || p.aging || !this.eraReady(p)) return 'no'; const c = this.cost(p, 'era', e); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.aging = 1; b.q.push({ k: 'era', id: e, t: 0, T: ERAS[e].time }); return 'ok'; }
-  cancel(b, ix) { const q = b.q[ix]; if (!q) return; const p = this.players[b.o]; this.pay(p, this.cost(p, q.k, q.id), -1); if (q.k === 'tech') p.tech[q.id] = 0; if (q.k === 'era') p.aging = 0; b.q.splice(ix, 1); }
+  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || b.q.length >= 8 || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time, c }); return 'ok'; }
+  techState(p, id) { const t = TECHS[id]; if (t.neuf && !this.cles) return 'hidden'; if (p.tech[id] === 2) return 'done'; if (p.tech[id] === 1) return 'busy'; if (t.req && p.tech[t.req] !== 2) return 'hidden'; if (p.era < t.era) return 'era'; return 'ok'; }
+  research(b, id) { const p = this.players[b.o]; if (b.p < 1 || this.techState(p, id) !== 'ok') return 'no'; const c = this.cost(p, 'tech', id); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.tech[id] = 1; b.q.push({ k: 'tech', id, t: 0, T: TECHS[id].time, c }); return 'ok'; }
+  advance(b) { const p = this.players[b.o], e = p.era + 1; if (b.p < 1 || !ERAS[e] || p.aging || !this.eraReady(p)) return 'no'; const c = this.cost(p, 'era', e); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.aging = 1; b.q.push({ k: 'era', id: e, t: 0, T: ERAS[e].time, c }); return 'ok'; }
+  cancel(b, ix) { const q = b.q[ix]; if (!q) return; const p = this.players[b.o]; this.pay(p, q.c || this.cost(p, q.k, q.id), -1); this.solde(p); if (q.k === 'tech') p.tech[q.id] = 0; if (q.k === 'era') p.aging = 0; b.q.splice(ix, 1); }
   trade(o, res, buy) { const p = this.players[o], pr = p.price[res], tax = 0.3 * p.mods.tax; if (!this.count(o, 'marche')) return 'no'; if (buy) { const c = Math.round(pr * (1 + tax)); if (p.gold < c) return 'res'; p.gold -= c; p[res] += 100; p.price[res] = Math.min(300, pr + 4); } else { if (p[res] < 100) return 'res'; p[res] -= 100; p.gold += Math.round(pr * (1 - tax)); p.price[res] = Math.max(20, pr - 4); } return 'ok'; }
   demolish(id) { const e = this.get(id); if (e) { if (!e.u && e.p < 1) this.pay(this.players[e.o], this.cost(this.players[e.o], 'b', e.t), -0.75); this.kill(e, null); } }
   /* ---------- géométrie ---------- */
@@ -185,7 +185,7 @@ class Sim {
     for (const b of this.blds.values()) this.tickBuilding(b);
     if (this.tickN % 10 === 0) this.sonar(); this.tickShots(); if (this.tickN % 5 === 0) { this.tickDeer(); this.tickCairns(0.25); }
     if (this.tickN % 8 === 0) this.updateVis();
-    if (this.tickN % 20 === 0) this.checkEnd();
+    if (this.tickN % 20 === 0) { this.tickCles(); this.checkEnd(); }
     for (const p of this.players) if (p.ai && p.alive && this.over === null) { p.aiT = (p.aiT ?? 1 + p.i * 0.3) - TICK; if (p.aiT <= 0) { p.aiT = DIFF[this.o.diff].think * 0.5; aiThink(this, p); p.dipT = (p.dipT || 0) - 1; if (p.dipT <= 0) { p.dipT = Math.round(8 / p.aiT); if (!p.garde) dipThink(this, p); } } }
   }
   separate(u) {
@@ -272,7 +272,7 @@ class Sim {
     if (b.t === 'grandcairn' && p.alive) { p.wonder = (p.wonder || 0) + TICK; }
     const q = b.q[0]; if (!q) return;
     if (q.k === 'u') { const need = UNITS[q.id].pop || 1; if (p.pop + need > Math.min(p.cap, this.popMax())) { b.block = 1; if (q.t < q.T) q.t = Math.min(q.T, q.t + TICK); return; } b.block = 0; }
-    q.t += TICK * (p.mods.eco > 1 ? 1.1 : 1) * (q.k === 'u' ? p.mods.train : 1); if (q.t < q.T) return; b.q.shift();
+    q.t += TICK * (p.mods.eco > 1 ? 1.1 : 1) * (q.k === 'u' ? p.mods.train : 1) * (this.sansCourant(p) ? 0.5 : 1); if (q.t < q.T) return; b.q.shift();
     if (q.k === 'u') {
       const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9), u = this.addUnit(q.id, b.o, s[0], s[1]); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id });
       if (mer) this.lance(b, u); else if (b.rr && u.t === 'colon') { const r = this.world.res[b.rr]; if (r) this.set(u, { k: 'gather', id: r.id, kind: r.kind }); } else if (b.rf && u.t === 'colon' && this.blds.get(b.rf)) this.set(u, { k: 'farm', id: b.rf }); else if (b.rx !== undefined) this.set(u, { k: u.t === 'colon' ? 'move' : 'amove', x: b.rx, z: b.rz });
@@ -284,7 +284,7 @@ class Sim {
   }
   setDiff(d) { if (!DIFF[d]) return; this.o.diff = d; if (!this.o.fair) for (const p of this.players) if (p.ai) p.mods.eco = DIFF[d].eco; for (const p of this.players) if (p.a) { p.a.wave = DIFF[d].wave; p.a.next = Math.max(DIFF[d].first, Math.min(p.a.next, this.t + DIFF[d].rythme)); } }
   promote(p, era) { // tout le peuple se modernise : on garde les proportions de vie
-    const mine = [...this.units.values(), ...this.blds.values()].filter((e) => e.o === p.i), k = mine.map((e) => e.hp / this.maxHp(e)); p.era = era; for (const g of ['food', 'wood', 'gold', 'stone']) p.mods['g_' + g] *= 1.07;
+    const mine = [...this.units.values(), ...this.blds.values()].filter((e) => e.o === p.i), k = mine.map((e) => e.hp / this.maxHp(e)); p.era = era; for (const g of ['food', 'wood', 'gold', 'stone']) p.mods['g_' + g] *= 1.07; this.solde(p);
     mine.forEach((e, i) => { if (e.u) { e.e = era; if (e.ord.k === 'heal') e.sub = 0; for (const c of e.cg || []) { const q = c.hp / this.maxHp(c); c.e = era; c.hp = q * this.maxHp(c); } } e.hp = k[i] * this.maxHp(e); }); this.dirty = true;
   }
   applyFx(p, fx) { const mine = [...this.units.values(), ...this.blds.values()].filter((e) => e.o === p.i), r = mine.map((e) => e.hp / this.maxHp(e)); for (const [k, v, op] of fx) p.mods[k] = op === 'mul' ? p.mods[k] * v : p.mods[k] + v; mine.forEach((e, i) => { e.hp = r[i] * this.maxHp(e); }); }

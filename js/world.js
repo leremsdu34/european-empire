@@ -35,8 +35,8 @@ function makeNoise(rng) {
 class World {
   constructor(o) { // o : {n, map, seed, players, v} ; v : version du tracé, absente des parties d'avant le 28/12/2026, qui doivent retrouver leur carte à l'identique
     this.o = o; MM = o.v >= 3 ? EXACT : Math; if (MAPS[o.map].europe) EUROPE.regle(o);
-    if (MAPS[o.map].europe) { this.generate(o, o.seed); for (const ile of [false, true]) this.relie(this.starts.concat(this.cairns).filter((t) => !!t.ile === ile), true); return; } // les îles restent des îles
-    for (let tries = 0; ; tries++) { this.generate(o, o.seed + tries * 7919); if (this.connected()) break; if (o.v && tries > 0) { this.relie(); if (this.connected()) break; } if (tries > 12) break; }
+    if (MAPS[o.map].europe) { this.generate(o, o.seed); for (const ile of [false, true]) this.relie(this.starts.concat(this.cairns).filter((t) => !!t.ile === ile), true); if (o.v >= 5 && this.gisements) this.gisements(); return; } // les îles restent des îles
+    for (let tries = 0; ; tries++) { this.generate(o, o.seed + tries * 7919); if (this.connected()) break; if (o.v && tries > 0) { this.relie(); if (this.connected()) break; } if (tries > 12) break; } if (o.v >= 5 && this.gisements) this.gisements();
   }
   generate(o, seed) {
     this.zdirty = true;

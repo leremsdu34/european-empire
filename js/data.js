@@ -124,7 +124,7 @@ const TECHS = {
   etriers: { name: 'Monture et moteur', at: 'haras', era: 2, cost: { food: 250, gold: 120 }, time: 45, fx: [['cavHp', 1.2, 'mul'], ['cavSpeed', 1.06, 'mul']], desc: 'Cavalerie : +20 % de vie, +6 % de vitesse.' },
   machicoulis: { name: 'Fortifications', at: 'donjon', era: 3, cost: { food: 200, stone: 200 }, time: 50, fx: [['bldAtk', 5, 'add'], ['bldHp', 1.2, 'mul']], desc: 'Défenses : +5 d’attaque. Bâtiments : +20 % de vie.' },
   vapeur: { name: 'Machine à vapeur', at: 'forge', era: 5, cost: { food: 300, wood: 300 }, time: 50, fx: [['g_wood', 1.2, 'mul'], ['g_gold', 1.2, 'mul'], ['g_stone', 1.2, 'mul']], desc: 'Bois, or et pierre : récolte +20 %.' },
-  electricite: { name: 'Électricité', at: 'forge', era: 6, req: 'vapeur', cost: { food: 350, gold: 300 }, time: 55, fx: [['train', 1.35, 'mul'], ['g_food', 1.2, 'mul']], desc: 'Formation des unités +35 %, vivres +20 %.' },
+  electricite: { name: 'Moteurs électriques', at: 'forge', era: 6, req: 'vapeur', cost: { food: 350, gold: 300 }, time: 55, fx: [['train', 1.35, 'mul'], ['g_food', 1.2, 'mul']], desc: 'Formation des unités +35 %, vivres +20 %.' },
   satellite: { name: 'Satellites', at: 'marche', era: 7, cost: { gold: 500 }, time: 50, fx: [['sat', 1, 'add']], desc: 'Révèle toute la carte en permanence.' },
   onguents: { name: 'Onguents', at: 'sanctuaire', era: 3, cost: { gold: 150 }, time: 35, fx: [['heal', 1.6, 'mul']], desc: 'Soins +60 %.' },
 };

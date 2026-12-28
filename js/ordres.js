@@ -22,12 +22,12 @@ const ORDRES = {
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
   epoque(S, o, id) { const b = mien(S, o, id); return b && b.t === 'halle' ? S.advance(b) : 'no'; },
   annuler(S, o, id, i) { const b = mien(S, o, id); if (b && Number.isInteger(i)) S.cancel(b, i); },
-  echanger(S, o, r, achat) { return ['food', 'wood', 'stone'].includes(r) ? S.trade(o, r, !!achat) : 'no'; },
+  echanger(S, o, r, achat) { return ['food', 'wood', 'stone'].includes(r) || (S.cles && CLES.includes(r) && cleUtile(S.players[o], r)) ? S.trade(o, r, !!achat) : 'no'; },
   raser(S, o, id) { const e = S.get(id); if (e && e.o === o) S.demolish(id); },
   rallier(S, o, ids, x, z, res, champ) { if (!Array.isArray(ids) || !nombre(x) || !nombre(z)) return; for (const i of ids) { const b = mien(S, o, i); if (b) { b.rx = clamp(x, 0.5, S.n - 0.5); b.rz = clamp(z, 0.5, S.n - 0.5); b.rr = S.world.res[res] ? res : 0; b.rf = S.blds.get(champ)?.o === o ? champ : 0; } } },
   /* diplomatie */
   proposer(S, o, a, genre, d) { const p = S.players[a]; if (!p || a === o || !p.alive || !S.players[o].alive) return; const q = d && typeof d === 'object' ? d : {}, n = (v) => clamp(Math.round(nombre(v) ? v : 100), 25, 500), c = { res: q.res, gr: q.gr, tr: q.tr, amt: n(q.amt), give: n(q.give), take: n(q.take), gold: q.gold ? 1 : 0, vs: q.vs };
-    if ((genre === 'gift' && !RES.includes(c.res)) || (genre === 'trade' && (!RES.includes(c.gr) || !RES.includes(c.tr) || c.gr === c.tr)) || (genre === 'join' && (!S.players[c.vs] || c.vs === o || c.vs === a))) return;
+    const val = (r) => RES.includes(r) || (S.cles && CLES.includes(r) && cleUtile(p, r) && cleUtile(S.players[o], r)); if ((genre === 'gift' && !val(c.res)) || (genre === 'trade' && (!val(c.gr) || !val(c.tr) || c.gr === c.tr)) || (genre === 'join' && (!S.players[c.vs] || c.vs === o || c.vs === a))) return;
     const r = dipPropose(S, o, a, genre, c); if (S.o.hum && r) S.ev.push({ k: 'dit', a: o, de: a, r }); return r; },
   repondre(S, o, id, oui) { const m = S.inbox.find((q) => q.id === id && (q.to ?? S.human) === o); if (!m) return ''; const t = dipAnswer(S, m, !!oui); if (S.o.hum) S.ev.push({ k: 'dit', a: o, de: m.from, r: { ok: true, text: t } }); return t; },
 };

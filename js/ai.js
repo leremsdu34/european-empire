@@ -6,7 +6,7 @@ function aiThink(S, p) {
   const work = U.filter((u) => u.t === 'colon'), army = U.filter((u) => u.t !== 'colon' && u.t !== 'eclaireur' && !estNavire(u)), by = {}, wip = {};
   for (const b of B) { if (b.p >= 1) by[b.t] = (by[b.t] || 0) + 1; else wip[b.t] = (wip[b.t] || 0) + 1; }
   const all = (t) => (by[t] || 0) + (wip[t] || 0), hall = B.find((b) => b.t === 'halle' && b.p >= 1), home = hall || B[0] || { x: U[0]?.x || 5, z: U[0]?.z || 5, i: 5, j: 5, s: 2 };
-  const target = D.workers[p.era], nextEra = ERAS[p.era + 1], saving = nextEra && !p.aging && work.length >= target * 0.8 && S.eraReady(p), ec = { ...(saving ? nextEra.cost : {}) };
+  const target = D.workers[p.era], nextEra = ERAS[p.era + 1] && { cost: S.cost(p, 'era', p.era + 1) }, saving = nextEra && !p.aging && work.length >= target * 0.8 && S.eraReady(p), ec = { ...(saving ? nextEra.cost : {}) };
   const POP_MAX = S.popMax(), reste = ecoReste(S), wk = Math.min(1, D.workers[7] / 38); // wk : un petit peuple bâtit et cherche avec moins de bras
   if (vicOn(S.o, 'richesse') && p.era >= 3 && p.gold > 600) ec.gold = (ec.gold || 0) + p.gold * 0.8; // la richesse se garde
   const spare = (c) => { for (const k in c) if (p[k] - (ec[k] || 0) < c[k]) return false; return true; };
@@ -46,6 +46,7 @@ function aiThink(S, p) {
   const farms = Math.max(0, Math.ceil(tot * mix[0]) - 4 * (S.findRes('food', home.x, home.z, 13) ? 1 : 0)); if (work.length > 9 * wk && all('champ') < Math.min(farms, 20) && (wip.champ || 0) < (p.wood > 300 ? 2 : 1) && p.wood > 50 + hold + (all('armes') || work.length < 14 * wk ? 0 : 100)) erect('champ', aiFarmHub(B, home));
   const want = [['armes', 0, 9, 1], ['comptoir', 0, 11, 1], ['tir', 1, 0, 1], ['forge', 1, 18, 1], ['haras', 1, 18, 1], ['marche', 1, 20, 1], ['tour', 1, 22, 1], ['siege', 2, 0, 1], ['sanctuaire', 2, 20, 1], ['armes', 3, 0, 2], ['donjon', 3, 22, 1], ['tir', 3, 26, 2], ['haras', 4, 26, 2], ['halle', 3, 26, 2], ['tour', 4, 28, 3], ['aerodrome', 6, 0, 1], ['siege', 5, 30, 2], ['grandcairn', 6, 32, 1]];
   if (wips < 2 + (p.era > 1)) for (const [t, e, w, n] of want) if (p.era >= e && (t !== 'grandcairn' || vicOn(S.o, 'merveille')) && work.length >= w * wk && all(t) < n) { if (S.can(p, S.cost(p, 'b', t))) { if (A.blk?.[t] > S.t) continue; const f = S.players.filter((q) => q.i !== me && q.alive)[0], s = f ? W.starts[f.i] : home; const v = MM.hypot(s.x - home.x, s.z - home.z) || 1, mil = BUILDINGS[t].mil || t === 'tour' ? 7 : -5; erect(t, { x: home.x + ((s.x - home.x) / v) * mil, z: home.z + ((s.z - home.z) / v) * mil }, t === 'donjon' || t === 'halle' ? 5 : 2); if (A.blk[t] > S.t) continue; } if (p.wood < 500) break; }
+  aiCles(S, p, B, work, home, wips);
   aiMer(S, p, U, B, work, home, wips, erect, spare);
   // --- armée
   const maxArmy = Math.min(POP_MAX - target - 4, Math.ceil([7, 16, 26, 36, 44, 52, 60, 64][p.era] * D.armee)), _u = 0;

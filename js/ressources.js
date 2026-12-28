@@ -1,0 +1,101 @@
+/* European Empire — ressources des derniers âges : fer et charbon (ère industrielle), pétrole (ère moderne), puis l'électricité, une jauge (époque contemporaine).
+   De la pierre à la Renaissance, seules comptent les quatre ressources normales. Chaque nouvelle ressource se développe à l'époque d'avant et paie le passage ;
+   le marché en vend, pour que personne ne reste bloqué. Ici aussi : les améliorations de la ferme et de la scierie, une par âge.
+   Actif dans les parties v >= 5 ; les plus anciennes gardent leurs règles. Aucun calcul ne dépend de l'appareil. */
+'use strict';
+const CLES = ['fer', 'charbon', 'petrole'], TOUTES = RES.concat(CLES);
+const CLE_FIN = { fer: 7, charbon: 5, petrole: 7 }; // dernière époque où elle sert
+const PASSAGE = { 5: { fer: 60, charbon: 80 }, 6: { petrole: 100 } }; // s'ajoute au coût du passage
+const MINE = { fer: 'minefer', charbon: 'houillere', petrole: 'derrick' };
+Object.assign(RES_NAME, { fer: 'Fer', charbon: 'Charbon', petrole: 'Pétrole' });
+const DU = { fer: 'de fer', charbon: 'de charbon', petrole: 'de pétrole' };
+const DEBIT = 0.8, DEBIT_GROS = 1.6, DEBIT_VIEUX = 0.25; // par seconde ; une mine dépassée vend sa production contre de l'or
+Object.assign(BUILDINGS, {
+  minefer: { name: 'Mine de fer', size: 2, era: 4, cost: { wood: 120, stone: 30 }, time: 24, hp: 800, los: 5, h: 2.0, cle: 'fer', desc: 'Sur un gisement de fer. Produit du fer toute seule, pour passer à l’ère industrielle et fondre les canons.' },
+  houillere: { name: 'Houillère', size: 2, era: 4, cost: { wood: 140, stone: 40 }, time: 26, hp: 900, los: 5, h: 3.0, cle: 'charbon', desc: 'Sur un gisement de charbon. Produit du charbon, pour passer à l’ère industrielle et lancer la vapeur.' },
+  derrick: { name: 'Derrick', size: 2, era: 5, cost: { wood: 120, stone: 60, gold: 60 }, time: 28, hp: 900, los: 6, h: 3.6, cle: 'petrole', desc: 'Sur un gisement de pétrole. Produit du pétrole, pour passer à l’ère moderne et construire les engins à moteur.' },
+  centrale: { name: 'Centrale électrique', size: 3, era: 6, cost: { wood: 150, stone: 120, gold: 100 }, time: 40, hp: 1500, los: 6, h: 3.6, desc: 'Alimente 12 bâtiments. Il en faut une pour passer à l’époque contemporaine.' },
+});
+/* neuf : absent des parties plus anciennes */
+const fe = (name, era, req, cost, time, champ, k, t) => ({ name, at: 'grenier', era, req, cost, time, neuf: 1, fx: [['farmFood', champ, 'add'], ['g_food', k, 'mul']], desc: t + ' Champs : +' + champ + ' vivres, récolte +' + Math.round((k - 1) * 100) + ' %.' });
+const sc = (name, era, req, cost, time, k, t) => ({ name, at: 'scierie', era, req, cost, time, neuf: 1, fx: [['g_wood', k, 'mul']], desc: t + ' Coupe du bois +' + Math.round((k - 1) * 100) + ' %.' });
+Object.assign(TECHS, {
+  irrigation: fe('Irrigation', 2, 'charrue', { food: 120, wood: 120 }, 30, 80, 1.08, 'Des canaux arrosent les champs.'),
+  nouveaux: fe('Maïs', 4, 'assolement', { food: 200, gold: 120 }, 40, 120, 1.08, 'Maïs et pomme de terre arrivent d’Amérique.'),
+  moissonneuse: fe('Moissonneuse', 5, 'nouveaux', { food: 200, wood: 150, fer: 60 }, 45, 140, 1.1, 'Une machine tirée par des chevaux coupe le blé.'),
+  tracteur: fe('Tracteur', 6, 'moissonneuse', { food: 250, gold: 200, petrole: 60 }, 50, 180, 1.12, 'Le moteur remplace le cheval, avec des engrais.'),
+  serres: fe('Serres', 7, 'tracteur', { gold: 350, petrole: 60 }, 55, 220, 1.12, 'Chaleur et arrosage réglés par l’électricité.'),
+  moulinscie: sc('Moulin à scie', 3, 'scies', { food: 180, wood: 150 }, 40, 1.1, 'La rivière fait marcher la scie.'),
+  lamefine: sc('Scie multiple', 4, 'moulinscie', { food: 220, gold: 100 }, 42, 1.1, 'Plusieurs planches d’un seul passage.'),
+  sciecirculaire: sc('Scie à vapeur', 5, 'lamefine', { food: 200, wood: 150, charbon: 60 }, 45, 1.12, 'La vapeur entraîne une lame ronde.'),
+  tronconneuse: sc('Tronçonneuse', 6, 'sciecirculaire', { food: 200, gold: 180, petrole: 40 }, 48, 1.12, 'Un moteur dans les mains de chaque bûcheron.'),
+  abatteuse: sc('Abatteuse', 7, 'tronconneuse', { gold: 320, petrole: 60 }, 52, 1.12, 'Une machine abat, ébranche et coupe.'),
+});
+BNAME.champ = ['Potager', 'Champ', 'Champ irrigué', 'Champ', 'Champ', 'Champ', 'Ferme mécanisée', 'Ferme moderne'];
+/* L'électricité de chaque pays à l'époque contemporaine : nucléaire, ou ce qu'il emploie vraiment à la place. */
+for (const [f, n] of Object.entries({ france: 'Centrale nucléaire', angleterre: 'Centrale nucléaire', allemagne: 'Centrale nucléaire', espagne: 'Centrale nucléaire', russie: 'Centrale nucléaire', italie: 'Centrale géothermique', grece: 'Centrale à lignite', autriche: 'Centrale hydroélectrique' })) (BNPEUPLE[f] = BNPEUPLE[f] || {}).centrale = { ...(f === 'autriche' ? { 6: n } : {}), 7: n };
+/* Ce que paie chaque engin, par époque : le prix total ne change pas, la ressource remplace des vivres, du bois puis de l'or. L'infanterie n'en demande jamais. */
+const p6 = (a, b) => ({ 6: ['petrole', a], 7: ['petrole', b] }), p7 = (n) => ({ 7: ['petrole', n] });
+const CLE_UNITE = {
+  cavalier: p6(40, 40), cuirassier: { 5: ['fer', 25], ...p6(50, 50) }, belier: { 5: ['fer', 20], 6: ['fer', 25], 7: ['fer', 25] }, mangonneau: { 5: ['fer', 30], 6: ['fer', 30], 7: ['petrole', 40] }, trebuchet: { 5: ['fer', 40], ...p6(40, 40) }, aeronef: p6(40, 60),
+  marchand: p6(20, 25), transport: p6(20, 25), galere: { 5: ['charbon', 25], ...p6(35, 40) }, vaisseau: { 5: ['charbon', 45], ...p6(60, 70) }, chasseur: p7(80), drone: p7(15), cargo: p7(60), blinde: p7(30), sousmarin: p7(70),
+};
+function payeCle(c, t, era, f) { // c : coût ordinaire, modifié sur place
+  const e = Math.max(era, UNITS[t].era), q0 = CLE_UNITE[t] && CLE_UNITE[t][e]; if (!q0 || (t === 'drone' && !UF(t, e, f).atk)) return c;
+  let r = q0[1]; for (const g of ['food', 'wood', 'gold']) { const q = Math.min(r, c[g] || 0); if (q) { c[g] -= q; r -= q; if (!c[g]) delete c[g]; } } c[q0[0]] = q0[1]; return c;
+}
+const cleUtile = (p, k) => p.era <= CLE_FIN[k] && p.era >= BUILDINGS[MINE[k]].era; // peut-on la produire et s'en servir ?
+const clesDe = (S, p) => (S.cles ? CLES.filter((k) => cleUtile(p, k)) : []);
+const clesProchaines = (S, p) => Object.keys((S.cles && PASSAGE[p.era + 1]) || {});
+
+/* ---------- gisements ---------- */
+World.prototype.gisements = function () { // un petit gisement de chaque sorte près de chaque camp, de gros au loin, à se disputer
+  const n = this.n, rng = new Rng((this.o.seed ^ 0x2f6e2b1) >>> 0), S = this.sites = []; this.siteAt = new Int16Array(n * n);
+  const zones = this.starts.map((s) => this.zoneAt(s.x, s.z + 3)); // sur la carte d'Europe, tous les camps ne sont pas sur la même terre
+  const bon = (i, j, ecart, zs) => {
+    if (i < 3 || j < 3 || i > n - 5 || j > n - 5) return false; let lo = 99, hi = -99;
+    for (let b = -1; b < 3; b++) for (let a = -1; a < 3; a++) { const k = (j + b) * n + i + a, dans = a >= 0 && a < 2 && b >= 0 && b < 2; if (this.water[k] || (dans && (this.solid[k] || this.resAt[k]))) return false; if (dans) { const h = this.height(i + a + 0.5, j + b + 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+    if (hi - lo > 0.8 || !zs.includes(this.zoneAt(i + 1, j + 1))) return false;
+    for (const c of this.cairns) if (MM.hypot(c.x - i - 1, c.z - j - 1) < 4.5) return false;
+    for (const s of this.starts) if (MM.hypot(s.x - i - 1, s.z - j - 1) < 7) return false;
+    for (const s of S) if (MM.hypot(s.x - i - 1, s.z - j - 1) < ecart) return false; return true;
+  };
+  const pose = (cle, i, j, gros) => { S.push({ cle, i, j, x: i + 1, z: j + 1, gros }); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) this.siteAt[(j + b) * n + i + a] = S.length; };
+  this.starts.forEach((s, w) => { const a0 = rng.range(0, 6.283); CLES.forEach((cle, q) => {
+    let best = null, bs = 1e9; const but = 10.5 + q * 1.8; for (let t = 0; t < 700; t++) { const a = t < 350 ? a0 + q * 2.094 + rng.range(-0.75, 0.75) : rng.range(0, 6.283), r = rng.range(7, t < 350 ? 19 : 30), i = Math.round(s.x + MM.cos(a) * r - 1), j = Math.round(s.z + MM.sin(a) * r - 1), d = Math.abs(r - but) + (t < 350 ? 0 : 3); if (d >= bs || !bon(i, j, 3.2, [zones[w]])) continue; bs = d; best = [i, j]; }
+    if (best) pose(cle, best[0], best[1], 0); }); });
+  const loin = (x, z) => { let d = 1e9; for (const s of this.starts) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; }, N = Math.max(2, Math.round(this.starts.length * 0.75));
+  for (let q = 0; q < N; q++) for (const cle of CLES) { let best = null, bs = -1; for (let t = 0; t < 160; t++) { const i = rng.int(4, n - 6), j = rng.int(4, n - 6), d = loin(i + 1, j + 1); if (d < 17 || d <= bs - 6 || !bon(i, j, 5, zones)) continue; const v = d + rng.range(0, 6); if (v > bs) { bs = v; best = [i, j]; } } if (best) pose(cle, best[0], best[1], 1); }
+};
+World.prototype.siteEn = function (i, j) { return this.siteAt && this.inside(i, j) ? this.sites[this.siteAt[j * this.n + i] - 1] || null : null; };
+
+/* ---------- règles ---------- */
+Object.assign(Sim.prototype, {
+  siteDe(b) { return this.world.siteEn(b.i, b.j); },
+  posable(t, i, j) { const D = BUILDINGS[t], s = this.world.siteEn(i, j); if (!this.cles) return !D.cle && t !== 'centrale'; if (D.cle) return !!s && s.cle === D.cle && s.i === i && s.j === j; if (!this.world.sites.length) return true; for (let a = 0; a < D.size; a++) for (let b = 0; b < D.size; b++) if (this.world.siteEn(i + a, j + b)) return false; return true; },
+  debit(b) { const p = this.players[b.o], k = BUILDINGS[b.t].cle, s = this.siteDe(b); return (p.era > CLE_FIN[k] ? DEBIT_VIEUX : DEBIT) * (s && s.gros ? DEBIT_GROS / DEBIT : 1) * p.mods.eco; }, // par seconde
+  courant(o) { let use = 0, prod = 0; const e = this.players[o].era; for (const b of this.blds.values()) if (b.o === o && b.p >= 1) { if (b.t === 'centrale') prod += 12; else if (b.t === 'halle') prod += 4; if (e >= 7 && COURANT[b.t]) use++; } return [use, prod]; },
+  tickCles() { // une fois par seconde
+    if (!this.cles) return; for (const p of this.players) if (p.era >= 6) p.el = this.courant(p.i);
+    for (const b of this.blds.values()) { const k = BUILDINGS[b.t].cle; if (!k || b.p < 1) continue; const p = this.players[b.o], v = this.debit(b); if (p.era > CLE_FIN[k]) p.gold += v; else { p[k] += v; p.st.gathered += v; } }
+  },
+  sansCourant(p) { return !!p.el && p.el[0] > p.el[1]; },
+  solde(p) { if (this.cles) for (const k of CLES) if (p.era > CLE_FIN[k] && p[k] > 0) { p.gold += p[k] * 0.5; p[k] = 0; } }, // une clé dépassée se vend à moitié prix
+  manque(p) { const n = p.era + 1, e = ERAS[n]; if (!e) return ''; if (this.eraTypes(p) < e.need) return 'Bâtis d’abord ' + e.need + (e.need > 1 ? ' types de bâtiments' : ' bâtiment') + ' (hors logements, champs' + (this.cles && p.era > 3 ? ', murs et mines)' : ' et murs)'); if (this.cles && n === 7 && !this.count(p.i, 'centrale')) return 'Bâtis d’abord une centrale électrique'; return ''; },
+});
+const COURANT = { halle: 1, armes: 1, tir: 1, haras: 1, siege: 1, aerodrome: 1, port: 1, forge: 1, marche: 1, sanctuaire: 1 };
+
+/* ---------- ordinateur ---------- */
+function aiCles(S, p, B, work, home, wips) {
+  if (!S.cles || !work.length) return; const me = p.i, suite = clesProchaines(S, p), besoin = clesDe(S, p).map((k) => [k, k === 'petrole' && p.era > 5 ? 2 : 1]);
+  const equipe = (x, z, k) => work.filter((u) => u.ord.k !== 'build').sort((a, b) => MM.hypot(a.x - x, a.z - z) - MM.hypot(b.x - x, b.z - z) || a.id - b.id).slice(0, k), envoie = (us, b) => us.forEach((u) => { const o = u.ord; S.give(u, { k: 'build', id: b.id, back: o.k === 'gather' || o.k === 'farm' ? o : null }); });
+  for (const [k, q] of besoin) {
+    const t = MINE[k], n = B.filter((b) => b.t === t).length;
+    if (n < q && wips < 4 && work.length >= Math.min(8, DIFF[S.o.diff].workers[p.era]) && S.can(p, S.cost(p, 'b', t))) {
+      let best = null, bd = n ? 34 : 60; for (const s of S.world.sites) { if (s.cle !== k) continue; const d = MM.hypot(s.x - home.x, s.z - home.z); if (d >= bd || !S.canPlace(t, me, s.i, s.j)) continue; let sur = true; for (const e of S.blds.values()) if (e.o !== me && MM.hypot(e.x - s.x, e.z - s.z) < 10) { sur = false; break; } if (sur) { bd = d; best = s; } }
+      if (best) { const us = equipe(best.x, best.z, 2), b = us.length && S.place(me, t, best.i, best.j, null); if (b && b.id) { envoie(us, b); wips++; } }
+    }
+    const s1 = suite.includes(k), faut = s1 ? PASSAGE[p.era + 1][k] : 40; if (p[k] < faut && p.gold > (s1 && !n ? 180 : 650) && S.count(me, 'marche')) S.trade(me, k, true);
+  }
+  if (p.era >= 6) { const el = S.courant(me), n = B.filter((b) => b.t === 'centrale'); if (!n.length) for (const g of ['stone', 'wood']) if (p[g] < 150 && p.gold > 260 && S.count(me, 'marche')) S.trade(me, g, true); if (!n.some((b) => b.p < 1) && (!n.length || el[0] > el[1]) && S.can(p, S.cost(p, 'b', 'centrale'))) { const us = equipe(home.x, home.z, 3); if (us.length) { const b = aiPlace(S, p, 'centrale', home, us.map((u) => u.id)); if (b) envoie(us, b); } } }
+}
