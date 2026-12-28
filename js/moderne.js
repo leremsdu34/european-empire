@@ -19,8 +19,13 @@ Object.assign(Sim.prototype, {
       if (m) for (let a = 0; a < n; a++) if ((m >> a) & 1) for (let b = 0; b < n; b++) if (b !== u.o && this.rel[a][b] === 2) m |= 1 << b; u.vu = m; // les alliés partagent leurs repérages
     }
   },
+  /* ---------- radars : ils guident les missiles antiaériens de leur camp ---------- */
+  guide() {
+    const R = []; for (const u of this.units.values()) if (UNITS[u.t].radar) R.push(u);
+    for (const u of this.units.values()) if (UNITS[u.t].ciel) u.rd = R.some((r) => (r.o === u.o || this.rel[r.o][u.o] === 2) && MM.hypot(r.x - u.x, r.z - u.z) <= UNITS[r.t].radar) ? 1 : 0;
+  },
   /* cible impossible : sous-marin non repéré, avion hors d'atteinte des canons, troupes à terre pour une torpille */
-  horsAtteinte(u, d, e) { if (!e.u) return false; if (this.cachee(e, u.o)) return true; if (d.sm && !estNavire(e)) return true; return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
+  horsAtteinte(u, d, e) { if (d.ciel) return !e.u || UD(e).cls !== 'air'; if (!e.u) return false; if (d.sol && UD(e).cls === 'air') return true; if (this.cachee(e, u.o)) return true; if (d.sm && !estNavire(e)) return true; return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
   /* ---------- transport de troupes dans les airs et sur terre ---------- */
   monteur(u, v) { // u peut-il monter dans v ?
     if (!u || !v || u === v || u.o !== v.o || !placesDe(v) || UD(u).cls === 'air' || UD(u).cls === 'nav' || (u.cg && u.cg.length)) return false; if (v.t !== 'blinde') return true;

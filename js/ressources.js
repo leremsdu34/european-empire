@@ -38,7 +38,7 @@ for (const [f, n] of Object.entries({ france: 'Centrale nucléaire', angleterre:
 const p6 = (a, b) => ({ 6: ['petrole', a], 7: ['petrole', b] }), p7 = (n) => ({ 7: ['petrole', n] });
 const CLE_UNITE = {
   cavalier: p6(40, 40), cuirassier: { 5: ['fer', 25], ...p6(50, 50) }, belier: { 5: ['fer', 20], 6: ['fer', 25], 7: ['fer', 25] }, mangonneau: { 5: ['fer', 30], 6: ['fer', 30], 7: ['petrole', 40] }, trebuchet: { 5: ['fer', 40], ...p6(40, 40) }, aeronef: p6(40, 60),
-  marchand: p6(20, 25), transport: p6(20, 25), galere: { 5: ['charbon', 25], ...p6(35, 40) }, vaisseau: { 5: ['charbon', 45], ...p6(60, 70) }, chasseur: p7(80), drone: p7(15), cargo: p7(60), blinde: p7(30), sousmarin: p7(70),
+  marchand: p6(20, 25), transport: p6(20, 25), galere: { 5: ['charbon', 25], ...p6(35, 40) }, vaisseau: { 5: ['charbon', 45], ...p6(60, 70) }, chasseur: p7(80), drone: p7(15), cargo: p7(60), blinde: p7(30), sousmarin: p7(70), radar: p7(40), sam: p7(60), artillerie: p7(60),
 };
 function payeCle(c, t, era, f) { // c : coût ordinaire, modifié sur place
   const e = Math.max(era, UNITS[t].era), q0 = CLE_UNITE[t] && CLE_UNITE[t][e]; if (!q0 || (t === 'drone' && !UF(t, e, f).atk)) return c;

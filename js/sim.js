@@ -69,7 +69,7 @@ class Sim {
     const m = this.players[e.o].mods;
     if (!e.u) { const d = BUILDINGS[e.t]; const k = MM.pow(1.19, Math.max(0, this.players[e.o].era - d.era)); return { atk: (d.atk || 0) * k + (d.atk ? m.bldAtk + m.pierce : 0), range: (d.range || 0) + (d.atk ? m.rangeArch * 0.5 : 0), arm: [1, 8 + this.players[e.o].era] }; }
     const d = UD(e), r = !!d.proj && d.cls !== 'siege', mil = d.cls !== 'work' && d.cls !== 'siege';
-    return { atk: d.atk + (d.cls === 'work' ? m.workAtk : d.cls === 'siege' ? 0 : r ? m.pierce : m.melee), range: d.range + (d.cls === 'arch' && r ? m.rangeArch : 0), arm: [d.arm[0] + (mil ? m.armor : 0), d.arm[1] + (mil ? m.armor : 0)], speed: d.speed * (d.cls === 'work' ? m.workSpeed : d.cls === 'cav' ? m.cavSpeed : 1) };
+    return { atk: d.atk + (d.cls === 'work' ? m.workAtk : d.cls === 'siege' ? 0 : r ? m.pierce : m.melee), range: d.range * (e.rd ? 1.25 : 1) + (d.cls === 'arch' && r ? m.rangeArch : 0), arm: [d.arm[0] + (mil ? m.armor : 0), d.arm[1] + (mil ? m.armor : 0)], speed: d.speed * (d.cls === 'work' ? m.workSpeed : d.cls === 'cav' ? m.cavSpeed : 1) };
   }
   get(id) { return this.units.get(id) || this.blds.get(id); }
   /* ---------- coûts ---------- */
@@ -121,7 +121,7 @@ class Sim {
   findEnemy(u, r, d, st = u.u ? this.stats(u) : d) {
     let best = null, bs = 1e9; const only = d.onlyBld, mer = estNavire(u);
     if (!only) this.near(u.x, u.z, r, (e) => { if (!this.foe(e.o, u.o) || e.hp <= 0 || (UD(e).cls === 'air' && st.range < 2) || this.horsAtteinte(u, d, e)) return; const q = MM.hypot(e.x - u.x, e.z - u.z); if (q > r) return; if (u.u && estNavire(e) !== mer && UD(u).cls !== 'air' && UD(e).cls !== 'air' && (st.range < 2 || q > st.range)) return; const s = q - (d.bonus && d.bonus[UD(e).cls] ? 1.5 : 0) + (UD(e).cls === 'work' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
-    if (!best && u.u) for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const q = this.dist(u, b); if (q > r || (mer && q > st.range)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
+    if (!best && u.u && !d.ciel) for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const q = this.dist(u, b); if (q > r || (mer && q > st.range)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
     return best;
   }
   findRes(kind, x, z, max = 14, u) {
@@ -173,7 +173,7 @@ class Sim {
     if (this.step(u, st.speed) && (u.fail > 4 || (d.cls !== 'air' && estNavire(u) !== estNavire(e) && (!e.u || UD(e).cls !== 'air') && (estNavire(u) || e.u)))) return true; return false;
   }
   breach(u, st, d) { // un mur ennemi barre la route : on l'abat
-    const P = u.path; if (d.cls === 'air' || d.cls === 'nav' || !P || u.pi >= P.length) return false; const a = P[u.pi], L = MM.hypot(a[0] - u.x, a[1] - u.z); if (!L) return false;
+    const P = u.path; if (d.cls === 'air' || d.cls === 'nav' || d.ciel || !P || u.pi >= P.length) return false; const a = P[u.pi], L = MM.hypot(a[0] - u.x, a[1] - u.z); if (!L) return false;
     const x = u.x + ((a[0] - u.x) / L) * Math.min(L, 0.8), z = u.z + ((a[1] - u.z) / L) * Math.min(L, 0.8), b = this.blds.get(this.world.occ[Math.floor(z) * this.n + Math.floor(x)]);
     if (b && this.foe(b.o, u.o) && !BUILDINGS[b.t].flat) { u.mv = 0; this.strike(u, b, st, { ...d, splash: 0 }); return true; } return false;
   }
@@ -184,7 +184,7 @@ class Sim {
     for (const u of this.units.values()) this.tickUnit(u);
     for (const u of this.units.values()) this.separate(u);
     for (const b of this.blds.values()) this.tickBuilding(b);
-    if (this.tickN % 10 === 0) this.sonar(); this.tickShots(); if (this.tickN % 5 === 0) { this.tickDeer(); this.tickCairns(0.25); }
+    if (this.tickN % 10 === 0) { this.sonar(); this.guide(); } this.tickShots(); if (this.tickN % 5 === 0) { this.tickDeer(); this.tickCairns(0.25); }
     if (this.tickN % 8 === 0) this.updateVis();
     if (this.tickN % 20 === 0) { this.tickCles(); this.checkEnd(); }
     for (const p of this.players) if (p.ai && p.alive && this.over === null) { p.aiT = (p.aiT ?? 1 + p.i * 0.3) - TICK; if (p.aiT <= 0) { p.aiT = DIFF[this.o.diff].think * 0.5; aiThink(this, p); p.dipT = (p.dipT || 0) - 1; if (p.dipT <= 0) { p.dipT = Math.round(8 / p.aiT); if (!p.garde) dipThink(this, p); } } }
