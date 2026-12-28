@@ -251,7 +251,7 @@ const ARSENAL = {
    regime() est appelé par la partie en cours, à sa création et à chaque pas : une ancienne partie garde ses anciennes portées. */
 const ALLONGE = [1.2, 1.2, 1.2, 1.2, 1.3, 1.4, 1.5, 1.6];
 const V_BASES = 22; // première option de partie des bases aériennes : tarmac, ponts d'envol, missiles du sous-marin (bases.js)
-const V_GARNISON = 24; // première option de partie des ports séparés et des blindés formés dans les bases militaires (garnison.js)
+const V_GARNISON = 25; // première option de partie des ports séparés et des blindés formés dans les bases militaires (garnison.js)
 const estPort = (t) => t === 'port' || t === 'portmil';
 let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
 const regime = (o) => { const a = o.v >= V_GARNISON ? 5 : o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2, a); } };
