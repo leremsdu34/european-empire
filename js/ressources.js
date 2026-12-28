@@ -99,3 +99,27 @@ function aiCles(S, p, B, work, home, wips) {
   }
   if (p.era >= 6) { const el = S.courant(me), n = B.filter((b) => b.t === 'centrale'); if (!n.length) for (const g of ['stone', 'wood']) if (p[g] < 150 && p.gold > 260 && S.count(me, 'marche')) S.trade(me, g, true); if (!n.some((b) => b.p < 1) && (!n.length || el[0] > el[1]) && S.can(p, S.cost(p, 'b', 'centrale'))) { const us = equipe(home.x, home.z, 3); if (us.length) { const b = aiPlace(S, p, 'centrale', home, us.map((u) => u.id)); if (b) envoie(us, b); } } }
 }
+/* ---------- départ à une époque avancée (parties v >= 7) ----------
+   Tout ce qui vient des âges d'avant est acquis, pour chaque peuple : recherches, ateliers, casernes, mines. Il ne reste à développer que ce qui est propre à l'époque de départ. */
+const ACQUIS = [['grenier', 5], ['scierie', 5, 'tree'], ['comptoir', 5, 'gold'], ['champ', 5, 'grenier'], ['champ', 5, 'grenier'], ['centrale', 9], ['aerodrome', 10], ['marche', 7], ['forge', 7], ['armes', 8], ['tir', 8], ['haras', 8], ['sanctuaire', 7], ['siege', 9], ['donjon', 10], ['tour', 9]]; // bâtiment, distance souhaitée, ce qu'il cherche ; jamais la merveille ni les murs
+Object.assign(Sim.prototype, {
+  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
+  acquis(p) {
+    const e0 = this.o.era || 0, w = this.world, n = w.n, i0 = p.i, h = [...this.blds.values()].find((b) => b.o === i0 && b.t === 'halle'); if (!e0 || !h) return;
+    const mien = [...this.units.values()].filter((u) => u.o === i0);
+    const libre = (t, i, j) => { // une case vide tout autour, hors de la place d'armes, sur la même rive
+      const s = BUILDINGS[t].size, x = i + s / 2, z = j + s / 2; if (!this.canPlace(t, i0, i, j)) return false; if (z > h.z && Math.abs(x - h.x) < s / 2 + 2 && z < h.z + 6 + s / 2) return false;
+      for (let b = j - 1; b <= j + s; b++) for (let a = i - 1; a <= i + s; a++) { if (!w.inside(a, b)) return false; const k = b * n + a; if (w.occ[k] || w.resAt[k] || w.water[k] || (w.siteAt && w.siteAt[k])) return false; }
+      for (const u of mien) if (u.x > i - 0.6 && u.x < i + s + 0.6 && u.z > j - 0.6 && u.z < j + s + 0.6) return false; return w.reachable(h.x, h.z + h.s / 2 + 0.6, [i, j, i + s - 1, j + s - 1], 1);
+    };
+    const pose = (t, d, but) => {
+      let c = h, r0 = d; if (but === 'grenier') { c = [...this.blds.values()].find((b) => b.o === i0 && b.t === 'grenier') || h; r0 = 3; } else if (but) { let m = 18; for (const r of w.res) if (r && r.kind === but && r.amt > 0) { const q = MM.hypot(r.x - h.x, r.z - h.z); if (q > 5 && q < m) { m = q; c = r; r0 = 2; } } }
+      const s = BUILDINGS[t].size; for (const R of [16, 26]) { let best = null, bs = 1e9; if (R > 16) { c = h; r0 = d; } for (let j = Math.floor(c.z - R); j < c.z + R; j++) for (let i = Math.floor(c.x - R); i < c.x + R; i++) { const q = MM.hypot(i + s / 2 - c.x, j + s / 2 - c.z), v = Math.abs(q - r0) + 0.15 * MM.hypot(i + s / 2 - h.x, j + s / 2 - h.z); if (q > R || v >= bs || !libre(t, i, j)) continue; bs = v; best = [i, j]; } if (best) return this.addBuilding(t, i0, best[0], best[1], true); } return null;
+    };
+    if (this.cles) for (const k of CLES) { const t = MINE[k]; if (BUILDINGS[t].era >= e0 || CLE_FIN[k] < e0) continue; let s = null, m = 1e9; for (const q of w.sites) { const v = MM.hypot(q.x - h.x, q.z - h.z); if (q.cle === k && !q.gros && v < m && this.canPlace(t, i0, q.i, q.j)) { m = v; s = q; } } if (s && m < 32) this.addBuilding(t, i0, s.i, s.j, true); }
+    for (const [t, d, but] of ACQUIS) if (BUILDINGS[t].era < e0 && (t !== 'centrale' || this.cles)) pose(t, d, but);
+    for (let q = 0; q < Math.min(4, 1 + (e0 >> 1)); q++) pose('chaumiere', 8);
+    const v = aiRive(this, p, h); if (v && w.ntaille[this.zonePort({ i: v[0], j: v[1], s: BUILDINGS.port.size })] > 250 && MM.hypot(v[0] - h.x, v[1] - h.z) < 24) this.addBuilding('port', i0, v[0], v[1], true);
+    if (this.cles && e0 >= 6) p.el = this.courant(i0);
+  },
+});

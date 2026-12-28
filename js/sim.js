@@ -15,11 +15,12 @@ class Sim {
     this.own = (id, owner) => { const b = this.blds.get(id); return !!b && b.o === owner; };
     this.world.breakable = (id, owner) => { const b = this.blds.get(id); return !!b && this.foe(b.o, owner); };
     this.grid = new Map();
-    if (!o.empty) this.players.forEach((p, i) => {
+    if (!o.empty) this.players.forEach((p, i) => { if (o.v >= 7) this.apprend(p);
       const s = this.world.starts[i], h = this.addBuilding('halle', i, s.x - 2, s.z - 2, true);
       for (let k = 0; k < (o.era ? 8 : 4); k++) this.addUnit('colon', i, s.x - 1.5 + (k % 4), s.z + 2.6 + (k >> 2));
       this.addUnit('eclaireur', i, s.x + 2.8, s.z + 2.6); h.rx = s.x; h.rz = s.z + 3.2;
     });
+    if (!o.empty && o.v >= 7) this.players.forEach((p) => this.acquis(p));
     const fog = regle(o, 'fog'); if (fog && this.human >= 0) { if (fog === 2) for (const i of this.hum) this.players[i].mods.sat = 1; this.vis.fill(1); }
     this.updateVis(); if (this.cles && this.human >= 0) { const s = this.world.starts[this.human]; for (const q of this.world.sites) if (!q.gros && MM.hypot(q.x - s.x, q.z - s.z) < 32) for (let b = -2; b < 4; b++) for (let a = -2; a < 4; a++) { const k = (q.j + b) * this.n + q.i + a; if (this.world.inside(q.i + a, q.j + b) && !this.vis[k]) this.vis[k] = 1; } } // les gisements du pays sont connus
   }
