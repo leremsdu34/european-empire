@@ -84,7 +84,7 @@ class Sim {
   eraTypes(p) { const seen = new Set(); for (const b of this.blds.values()) if (b.o === p.i && b.p >= 1 && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate && !['halle', 'chaumiere', 'champ'].includes(b.t) && !BUILDINGS[b.t].cle && b.t !== 'centrale') seen.add(b.t); return seen.size; }
   eraReady(p) { const e = ERAS[p.era + 1]; return !!e && !this.manque(p); }
   canPlace(t, o, i, j, vue) { // vue : refuser ce que le joueur de cet appareil n'a pas exploré
-    const d = BUILDINGS[t], w = this.world, s = d.size; let lo = 99, hi = -99; if (!this.posable(t, i, j)) return false; const port = t === 'port'; if (port && !this.portOk(o, i, j, vue)) return false;
+    const d = BUILDINGS[t], w = this.world, s = d.size; let lo = 99, hi = -99; if (!this.posable(t, i, j)) return false; const port = estPort(t); if (port && !this.portOk(o, i, j, vue)) return false;
     if (d.gate && w.inside(i, j)) { const b = this.blds.get(w.occ[j * w.n + i]); if (b && b.o === o && BUILDINGS[b.t].wall) return true; }
     if (!port) for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) { const x = i + a, z = j + b; if (x < 1 || z < 1 || x >= w.n - 1 || z >= w.n - 1) return false; const k = z * w.n + x; if (w.solid[k] || w.occ[k] || (w.fleuve && w.fleuve[k])) return false; if (vue && !this.vis[k]) return false; const h = w.height(x + 0.5, z + 0.5); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo > 1.1) return false;

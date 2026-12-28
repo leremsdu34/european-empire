@@ -84,6 +84,7 @@ Object.assign(Sim.prototype, {
   solde(p) { if (this.cles) for (const k of CLES) if (p.era > CLE_FIN[k] && p[k] > 0) { p.gold += p[k] * 0.5; p[k] = 0; } }, // une clé dépassée se vend à moitié prix
   manque(p) { const n = p.era + 1, e = ERAS[n]; if (!e) return ''; if (this.eraTypes(p) < e.need) return 'Bâtis d’abord ' + e.need + (e.need > 1 ? ' types de bâtiments' : ' bâtiment') + ' (hors logements, champs' + (this.cles && p.era > 3 ? ', murs et mines)' : ' et murs)'); if (this.cles && n === 7 && !this.count(p.i, 'centrale')) return 'Bâtis d’abord une centrale électrique'; return ''; },
 });
+const ACQUIS_MER = ['port']; // ports offerts à qui commence tard, au bord de l'eau
 const COURANT = { halle: 1, armes: 1, tir: 1, haras: 1, siege: 1, aerodrome: 1, port: 1, forge: 1, marche: 1, sanctuaire: 1 };
 
 /* ---------- ordinateur ---------- */
@@ -121,7 +122,7 @@ Object.assign(Sim.prototype, {
     if (this.cles) for (const k of CLES) { const t = MINE[k]; if (BUILDINGS[t].era >= e0 || CLE_FIN[k] < e0) continue; let s = null, m = 1e9; for (const q of w.sites) { const v = MM.hypot(q.x - h.x, q.z - h.z); if (q.cle === k && !q.gros && v < m && this.canPlace(t, i0, q.i, q.j)) { m = v; s = q; } } if (s && m < 32) this.addBuilding(t, i0, s.i, s.j, true); }
     for (const [t, d, but] of ACQUIS) if (BUILDINGS[t].era < e0 && !(BUILDINGS[t].v > (this.o.v || 0)) && (t !== 'centrale' || this.cles)) pose(t, d, but);
     for (let q = 0; q < Math.min(4, 1 + (e0 >> 1)); q++) pose('chaumiere', 8);
-    const v = aiRive(this, p, h); if (v && w.ntaille[this.zonePort({ i: v[0], j: v[1], s: BUILDINGS.port.size })] > 250 && MM.hypot(v[0] - h.x, v[1] - h.z) < 24) this.addBuilding('port', i0, v[0], v[1], true);
+    for (const t of this.o.v >= V_GARNISON ? ACQUIS_MER : ['port']) { if (BUILDINGS[t].era && BUILDINGS[t].era >= e0) continue; const v = aiRive(this, p, h); if (v && w.ntaille[this.zonePort({ i: v[0], j: v[1], s: BUILDINGS.port.size })] > 250 && MM.hypot(v[0] - h.x, v[1] - h.z) < (t === 'port' ? 24 : 34)) this.addBuilding(t, i0, v[0], v[1], true); }
     if (this.cles && e0 >= 6) p.el = this.courant(i0);
   },
 });

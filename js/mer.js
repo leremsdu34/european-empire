@@ -54,7 +54,7 @@ Object.assign(Sim.prototype, {
     u.path = w.path(u.x, u.z, rect, reach, u.o, this.own, false, true); u.pi = 0; u.path.ok = u.path.ok && ok; return u.path.ok;
   },
   accoste(u, b, st) { if (this.dist(u, b) < 2.2) { u.path = null; return true; } u.act = 0; if (!u.path) this.cap(u, [b.i, b.j, b.i + b.s - 1, b.j + b.s - 1], 1); if (this.step(u, st.speed)) { u.path = null; u.fail = (u.fail || 0) + 1; } return false; },
-  ports(o, zone, fini = true) { const L = []; for (const b of this.blds.values()) if (b.t === 'port' && b.o === o && (b.p >= 1 || !fini) && (!zone || this.zonePort(b) === zone)) L.push(b); return L; },
+  ports(o, zone, fini = true, type = 'port') { const L = []; for (const b of this.blds.values()) if (b.t === type && b.o === o && (b.p >= 1 || !fini) && (!zone || this.zonePort(b) === zone)) L.push(b); return L; },
   zonePort(b) { const w = this.world, n = w.n, Z = w.nzones(); let v = 0; for (let j = b.j - 2; j < b.j + b.s + 2; j++) for (let i = b.i - 2; i < b.i + b.s + 2; i++) if (w.inside(i, j)) { const z = Z[j * n + i]; if (z && w.ntaille[z] > (w.ntaille[v] || 0)) v = z; } return v; },
   portPres(u, o = u.o) { let best = null, bd = 1e9; for (const b of this.ports(o, this.world.nzoneAt(u.x, u.z))) { const d = this.dist(u, b); if (d < bd) { bd = d; best = b; } } return best; },
   /* ---------- pêche ---------- */
@@ -113,13 +113,16 @@ Object.assign(Sim.prototype, {
 /* adversaire ordinateur : un port quand la rive est proche, puis pêche, commerce et escorte */
 function aiMer(S, p, U, B, work, home, wips, erect, spare) {
   const A = p.a, w = S.world; if (A.rive === undefined || (S.t > (A.riveT || 0) && !B.some((b) => b.t === 'port'))) { A.riveT = S.t + 45; A.rive = aiRive(S, p, home); }
-  const P = B.filter((b) => b.t === 'port' && b.p >= 1), navs = U.filter(estNavire), n = {}; for (const u of navs) n[u.t] = (n[u.t] || 0) + 1; for (const b of P) for (const q of b.q) if (q.k === 'u') n[q.id] = (n[q.id] || 0) + 1;
+  const P = B.filter((b) => b.t === 'port' && b.p >= 1), navs = U.filter(estNavire), n = {}; for (const u of navs) n[u.t] = (n[u.t] || 0) + 1; for (const b of B) if (b.p >= 1 && estPort(b.t)) for (const q of b.q) if (q.k === 'u') n[q.id] = (n[q.id] || 0) + 1;
   if (A.rive && !B.some((b) => b.t === 'port') && work.length >= 15 * Math.min(1, DIFF[S.o.diff].workers[7] / 38) && wips < 3 && S.can(p, S.cost(p, 'b', 'port')) && S.t > (A.riveB || 0)) { A.riveB = S.t + 12; let us = work.filter((u) => u.ord.k !== 'build' && !u.ret).sort((a, b) => MM.hypot(a.x - A.rive[0], a.z - A.rive[1]) - MM.hypot(b.x - A.rive[0], b.z - A.rive[1])).slice(0, 2); if (us.length) { const back = us.map((u) => (u.ord.k === 'gather' || u.ord.k === 'farm' ? u.ord : null)), b = S.place(p.i, 'port', A.rive[0], A.rive[1], us.map((u) => u.id)); if (b && b.id) us.forEach((u, i) => { u.ord.back = back[i]; }); else A.rive = undefined; } }
-  if (!P.length) return; const b = P[0], zone = S.zonePort(b); let bancs = 0; const Z = w.nzones(); for (const r of w.res) if (r && r.kind === 'fish' && r.amt > 60 && Z[Math.floor(r.z) * w.n + Math.floor(r.x)] === zone) bancs++;
-  const veut = (t, k) => { if (A.expT !== undefined) return false; if ((n[t] || 0) >= k || b.q.length > 1 || UNITS[t].era > p.era) return false; if (!spare(S.cost(p, 'u', t))) return false; return S.train(b, t) === 'ok'; };
+  if (S.o.v >= V_GARNISON && P.length && p.era > 0 && !B.some((b) => b.t === 'portmil') && work.length >= 18 * Math.min(1, DIFF[S.o.diff].workers[7] / 38) && wips < 3 && S.t > (A.riveM || 0) && spare(S.cost(p, 'b', 'portmil'))) { // port militaire, sur la même eau que le port civil
+    A.riveM = S.t + 40; const v = aiRive(S, p, home); if (v) { const us = work.filter((u) => u.ord.k !== 'build' && !u.ret).sort((a, b) => MM.hypot(a.x - v[0], a.z - v[1]) - MM.hypot(b.x - v[0], b.z - v[1])).slice(0, 2), back = us.map((u) => (u.ord.k === 'gather' || u.ord.k === 'farm' ? u.ord : null)), c = us.length && S.place(p.i, 'portmil', v[0], v[1], us.map((u) => u.id)); if (c && c.id) us.forEach((u, i) => { u.ord.back = back[i]; }); }
+  }
+  if (!P.length) return; const b = P[0], bm = S.o.v >= V_GARNISON ? B.find((q) => q.t === 'portmil' && q.p >= 1) : b, zone = S.zonePort(b); let bancs = 0; const Z = w.nzones(); for (const r of w.res) if (r && r.kind === 'fish' && r.amt > 60 && Z[Math.floor(r.z) * w.n + Math.floor(r.x)] === zone) bancs++;
+  const veut = (t, k) => { const b = UNITS[t].from === 'portmil' ? bm : P[0]; if (!b || A.expT !== undefined) return false; if ((n[t] || 0) >= k || b.q.length > 1 || UNITS[t].era > p.era) return false; if (!spare(S.cost(p, 'u', t))) return false; return S.train(b, t) === 'ok'; };
   const voisins = S.players.filter((q) => q.i !== p.i && q.alive && S.ports(q.i, zone).length), ennemis = voisins.filter((q) => S.foe(q.i, p.i)), amis = voisins.length - ennemis.length, faux = { u: 1, o: p.i, x: b.x, z: b.z };
   veut('pecheur', Math.min(4, Math.ceil(bancs / 2))); if (amis) veut('marchand', Math.min(3, p.era)); if (voisins.length || p.era > 2) { veut('galere', [0, 1, 2, 2, 3, 3, 4, 4][p.era] + (ennemis.length ? 1 : 0)); if (p.era > 6) veut('sousmarin', ennemis.length ? 2 : 1); if (ennemis.length || p.era > 4) veut('vaisseau', [0, 0, 0, 1, 1, 2, 2, 3][p.era]); }
-  if (S.o.v >= 17 && p.era > 6) aiPont(S, p, navs, b);
+  if (S.o.v >= 17 && p.era > 6 && bm) aiPont(S, p, navs, bm);
   if (S.o.v >= 18) for (const u of navs) if (UNITS[u.t].sm && !u.pl) S.plonge(u, 1);
   for (const u of navs) if (u.ord.k === 'idle') { if (u.t === 'pecheur' && S.bancPres(u, u.x, u.z)) S.give(u, { k: 'gather', id: 0, kind: 'fish' }); else if (u.t === 'marchand' && S.meilleureEscale(u, b)) S.give(u, { k: 'negoce', id: 0, home: b.id }); }
   const G = navs.filter((u) => UNITS[u.t].atk && u.ord.k === 'idle'); if (DIFF[S.o.diff].attaque && G.length >= 2 && S.t > (A.flotte || 0) && !S.enPaix()) { let c = null, bd = 1e9; for (const e of S.blds.values()) { if (!S.foe(e.o, p.i) || BUILDINGS[e.t].wall || BUILDINGS[e.t].flat) continue; const q = w.versEau(e.x, e.z, zone, 7); if (!q) continue; const d = MM.hypot(e.x - b.x, e.z - b.z) - (e.t === 'port' ? 30 : 0); if (d < bd) { bd = d; c = q; } } if (c) { S.order(G.map((u) => u.id), { k: 'amove', x: c[0], z: c[1] }); A.flotte = S.t + Math.max(110, DIFF[S.o.diff].rythme); } }
@@ -135,7 +138,7 @@ function aiRive(S, p, home) { // meilleure rive autour de la capitale : proche, 
 function aiAtteint(S, u, q) { if (UD(u).cls === 'air') return true; for (const b of S.blds.values()) if (b.o === q.i && !BUILDINGS[b.t].wall && S.world.reachable(u.x, u.z, [b.i, b.j, b.i + b.s - 1, b.j + b.s - 1], 1)) return true; return false; }
 /* expédition par la mer : 'attend' tant que les navires se construisent, 'parti' quand les troupes montent à bord, rien si elle est impossible */
 function aiEmbarque(S, p, us, home, foes) {
-  const A = p.a, w = S.world, P = S.ports(p.i), T = us.filter((u) => UD(u).cls !== 'air'); if (A.exp || !P.length || p.era < 1 || !T.length) return '';
+  const A = p.a, w = S.world, P = S.ports(p.i, 0, true, UNITS.transport.from), T = us.filter((u) => UD(u).cls !== 'air'); if (A.exp || !P.length || p.era < 1 || !T.length) return '';
   const b = P[0], zone = S.zonePort(b); let but = null, bd = 1e9;
   for (const e of S.blds.values()) { if (!foes.some((q) => q.i === e.o) || BUILDINGS[e.t].wall || BUILDINGS[e.t].flat) continue; const d = MM.hypot(e.x - home.x, e.z - home.z) - (e.t === 'halle' ? 8 : 0); if (d >= bd) continue; const m = w.versEau(e.x, e.z, zone, 22), zt = w.zoneAt(e.x, e.z + e.s / 2 + 0.6), r = m && zt && w.versTerre(m[0], m[1], zt, 5); if (r) { bd = d; but = r; } }
   if (!but) return ''; let pop = 0; for (const u of T) pop += UD(u).pop || 1;
