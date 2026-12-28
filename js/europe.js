@@ -5,7 +5,7 @@
 EUROPE_V[5] = { ...EUROPE_V[4], bout: [1, 1, 1, 0, 1, 1, 1, 1, 9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] };
 let EUROPE_T = EUROPE_V[6]; // tracé en service ; chaque partie sauvegardée garde celui de sa version
 const EUROPE = {
-  regle(o) { EUROPE_T = EUROPE_V[o.v >= 15 ? 6 : o.v >= 14 ? 5 : o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0]; EUROPE.fin = o.v >= 6; EUROPE.fins = o.v >= 14; },
+  regle(o) { EUROPE_T = EUROPE_V[MAPS[o.map].trace || (o.v >= 15 ? 6 : o.v >= 14 ? 5 : o.v >= 13 ? 4 : o.v >= 11 ? 3 : o.v >= 6 ? 2 : o.v >= 4 ? 1 : 0)]; EUROPE.fin = o.v >= 6; EUROPE.fins = o.v >= 14; },
   /* distance à la côte en cases : positive à terre, négative en mer */
   cote: (() => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'; return (u, v) => {
     const N = EUROPE_T.n, w = N + 1; let G = EUROPE_T.g; if (!G) { G = EUROPE_T.g = new Float32Array(w * w); for (let i = 0; i < G.length; i++) G[i] = ((L.indexOf(EUROPE_T.d[i]) - 31.5) * 4) / 31.5; }
@@ -38,7 +38,7 @@ const EUROPE = {
   /* parties v >= 14 : fleuves étroits, navigables d'un bout à l'autre et ouverts sur leur mer.
      Le lit suit une file de cases qui se touchent par un côté ; W.fleuve vaut 1 en eau profonde, 2 sur un gué, où passent armées et bateaux. */
   lits(W, nz) {
-    const n = W.n, A = W.water, F = (W.fleuve = new Uint8Array(n * n)), w = n + 1, T = EUROPE_T, large = new Uint8Array(n * n), fait = [];
+    const n = W.n, A = W.water, F = (W.fleuve = new Uint8Array(n * n)), w = n + 1, T = EUROPE_T, large = new Uint8Array(n * n), fait = [], ep = T.ep || 1, pas = ep > 1 ? 9 * ep : 13; // ep : sur une carte agrandie, les fleuves s'élargissent d'autant ; pas : écart entre deux gués
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { let ok = 1; for (let b = -1; b <= 1 && ok; b++) for (let a = -1; a <= 1; a++) if (!A[(j + b) * n + i + a]) { ok = 0; break; } large[j * n + i] = ok; }
     const ecarte = (p, c, R, S) => { const dx = p[0] - c.x, dz = p[1] - c.z, d = MM.hypot(dx, dz); if (d >= S || d < 1e-6) return p; const e = (R + (d * (S - R)) / S) / d; return [c.x + dx * e, c.z + dz * e]; };
     const place = (x, z) => { let p = [x - (nz(x / 7 + 80, z / 7) - 0.5) * 6, z - (nz(x / 7, z / 7 + 80) - 0.5) * 6]; for (const c of W.cairns) p = ecarte(p, c, 3.8, 7); for (const s of W.starts) p = ecarte(p, s, 9, 15); return p; };
@@ -51,14 +51,16 @@ const EUROPE = {
         if (T.bout[q] === 1) { for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) if (large[j * n + i]) vu(i + 0.5, j + 0.5); } else for (const p of traces[T.bout[q] - 2]) vu(p[0], p[1]);
         const m = Math.ceil(bd * 2); for (let t = 1; t <= m; t++) R.unshift([x + ((b[0] - x) * t) / m, z + ((b[1] - z) * t) / m]);
       }
-      let s = 0, pi = -1, pj = -1; const met = (i, j) => { if (i < 1 || j < 1 || i > n - 2 || j > n - 2) return; const k = j * n + i; if (large[k]) return; const g = s % 13, v = s > 5 && g > 6 && g < 9.2 && !A[k] ? 2 : 1; if (!F[k]) F[k] = v; else if (v === 1 && s < 3) F[k] = 1; };
+      let s = 0, pi = -1, pj = -1; const met = (i, j) => { if (i < 1 || j < 1 || i > n - 2 || j > n - 2) return; const k = j * n + i; if (large[k]) return; const g = s % pas, v = s > 5 && g > 6 && g < 8.2 + ep && !A[k] ? 2 : 1; if (!F[k]) F[k] = v; else if (v === 1 && s < 3) F[k] = 1; };
       for (let k = 0; k < R.length; k++) { const [x, z] = R[k]; if (k) s += MM.hypot(x - R[k - 1][0], z - R[k - 1][1]); const i = Math.floor(x), j = Math.floor(z); if (i === pi && j === pj) continue;
         if (pi >= 0) while (i !== pi || j !== pj) { if (Math.abs(i - pi) >= Math.abs(j - pj)) pi += i > pi ? 1 : -1; else pj += j > pj ? 1 : -1; met(pi, pj); } else met((pi = i), (pj = j)); }
       fait.push(R);
     });
+    const ray = Math.ceil(4 * ep);
     // le sol se creuse au plus près du fil de l'eau, et les berges s'adoucissent autour
-    const D = new Float32Array(w * w).fill(99); for (const R of fait) for (let k = 1; k < R.length; k++) { const [ax, az] = R[k - 1], dx = R[k][0] - ax, dz = R[k][1] - az, L = dx * dx + dz * dz || 1e-6, ci = Math.round(ax), cj = Math.round(az); for (let j = Math.max(0, cj - 4); j <= Math.min(n, cj + 4); j++) for (let i = Math.max(0, ci - 4); i <= Math.min(n, ci + 4); i++) { const t = clamp(((i - ax) * dx + (j - az) * dz) / L, 0, 1), d = MM.hypot(i - ax - dx * t, j - az - dz * t); if (d < D[j * w + i]) D[j * w + i] = d; } }
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i, d = D[k]; if (d > 4) continue; let gue = 0; for (let b = -1; b <= 0; b++) for (let a = -1; a <= 0; a++) if (W.inside(i + a, j + b) && F[(j + b) * n + i + a] === 2) gue = 1; const lit = d < 0.72 ? (gue ? -0.24 : -0.62) + d * (gue ? 0.1 : 0.4) : 0.1 + (d - 0.72) * 0.55; if (W.h[k] > lit) W.h[k] = lit; }
+    const D = new Float32Array(w * w).fill(99); for (const R of fait) for (let k = 1; k < R.length; k++) { const [ax, az] = R[k - 1], dx = R[k][0] - ax, dz = R[k][1] - az, L = dx * dx + dz * dz || 1e-6, ci = Math.round(ax), cj = Math.round(az); for (let j = Math.max(0, cj - ray); j <= Math.min(n, cj + ray); j++) for (let i = Math.max(0, ci - ray); i <= Math.min(n, ci + ray); i++) { const t = clamp(((i - ax) * dx + (j - az) * dz) / L, 0, 1), d = MM.hypot(i - ax - dx * t, j - az - dz * t); if (d < D[j * w + i]) D[j * w + i] = d; } }
+    if (ep > 1) { const B = F.slice(); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (F[k] || large[k] || (D[j * w + i] + D[j * w + i + 1] + D[j * w + w + i] + D[j * w + w + i + 1]) / 4 > 0.55 * ep) continue; let v = 0; for (const e of [1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n]) if (B[k + e] && v !== 1) v = B[k + e]; F[k] = v; } }
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i, d = D[k] / ep; if (d > 4) continue; let gue = 0; for (let b = -1; b <= 0; b++) for (let a = -1; a <= 0; a++) if (W.inside(i + a, j + b) && F[(j + b) * n + i + a] === 2) gue = 1; const lit = d < 0.72 ? (gue ? -0.24 : -0.62) + d * (gue ? 0.1 : 0.4) : 0.1 + (d - 0.72) * 0.55; if (W.h[k] > lit) W.h[k] = lit; }
     for (let k = 0; k < n * n; k++) if (F[k]) { A[k] = 1; W.solid[k] = F[k] === 1 ? 1 : 0; }
   },
   /* seuil de forêt : dense au nord, clairsemée sur la Méditerranée et dans la steppe */

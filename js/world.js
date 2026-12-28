@@ -40,7 +40,7 @@ class World {
   }
   generate(o, seed) {
     this.zdirty = true;
-    const M = MAPS[o.map], n = this.n = Math.max(o.n, (M.europe && !(o.v >= 6) ? (o.v >= 4 ? 208 : 120) : M.min) || 0), rng = new Rng(seed);
+    const M = MAPS[o.map], n = this.n = o.vue || Math.max(o.n, (M.europe && !(o.v >= 6) ? (o.v >= 4 ? 208 : 120) : M.large || M.min) || 0), rng = new Rng(seed);
     const nz = makeNoise(rng), nf = makeNoise(rng), nh = makeNoise(rng);
     this.h = new Float32Array((n + 1) * (n + 1));
     this.water = new Uint8Array(n * n); this.solid = new Uint8Array(n * n); // relief infranchissable + gisements
@@ -148,7 +148,7 @@ class World {
   pass(k, owner, own) { if (this.solid[k]) return 0; const w = this.wall[k]; if (!w) return 1; if (w === 2 && own(this.occ[k], owner)) return 1; return 0; }
   /* A* vers un rectangle [x0,z0,x1,z1] (en cases), atteint à une case près. Retourne une liste de points ; .ok indique si le but est atteint. */
   path(sx, sz, rect, reach, owner, own, breach, mer, max = 1e9) { // mer : route d'un navire
-    const lim = mer === 2 ? n0(this.n) : mer || this.reachable(sx, sz, rect, reach) ? 9000 : breach ? 5000 : 500, borne = Math.min(lim, max), pass = mer ? (m) => this.nav[m] && !this.wall[m] : (m) => this.pass(m, owner, own); // avant tout : zones() emprunte la même mémoire de travail
+    const lim = mer === 2 ? n0(this.n) : mer || this.reachable(sx, sz, rect, reach) ? (this.n > 256 ? Math.floor(n0(this.n) / 7) : 9000) : breach ? 5000 : 500, borne = Math.min(lim, max), pass = mer ? (m) => this.nav[m] && !this.wall[m] : (m) => this.pass(m, owner, own); // avant tout : zones() emprunte la même mémoire de travail
     const n = this.n, S = World.scratch(n), st = ++S.stamp;
     const si = clamp(Math.floor(sx), 0, n - 1), sj = clamp(Math.floor(sz), 0, n - 1);
     const [x0, z0, x1, z1] = rect;

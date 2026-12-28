@@ -140,6 +140,7 @@ const RESNODES = {
 const FARM_RATE = 0.95;
 const MAPS = {
   europe: { name: 'Europe', desc: 'Chaque peuple part de sa vraie terre', europe: 1, min: 256, water: 0.1, forest: 0.49, hills: 1, th: [[1.0, 0.94, 1.0], [1.22, 1.0, 1.03], [0.74, 0.78, 0.84]], bois: ['pine', 'oak', 'birch', 'oak'] },
+  europe2: { name: 'Europe agrandie', desc: 'Coupée après la Grèce, pays et fleuves plus grands', europe: 1, trace: 7, max: 7, hors: ['russie'], min: 256, large: 640, water: 0.1, forest: 0.49, hills: 1, th: [[1.0, 0.94, 1.0], [1.22, 1.0, 1.03], [0.74, 0.78, 0.84]], bois: ['pine', 'oak', 'birch', 'oak'] },
   vallee: { name: 'Val de Loire', desc: 'Un fleuve, trois gués à tenir', river: 1, water: 0.16, forest: 0.50, hills: 1.0 },
   lacs: { name: 'Lacs de Mazurie', desc: 'Passages étroits entre les eaux', water: 0.35, forest: 0.47, hills: 0.8 },
   hauts: { name: 'Hautes terres d’Écosse', desc: 'Landes et collines, avantage aux hauteurs', water: 0.12, forest: 0.44, hills: 1.9 },
@@ -152,6 +153,7 @@ const MAPS = {
 };
 /* certaines cartes demandent de la place : plus petite grandeur permise */
 const tailleMin = (map, size) => (SIZES[size].n < (MAPS[map].min || 0) ? Object.keys(SIZES).find((k) => SIZES[k].n >= MAPS[map].min) : size);
+const joueursMax = (map, size) => Math.min(size ? SIZES[size].max : 8, MAPS[map].max || 8), horsCarte = (map, f) => (MAPS[map].hors || []).includes(f); // certains peuples n'ont pas leur terre sur la carte
 /* règles de partie : réglables à la création et en pause ; les anciennes parties gardent les valeurs par défaut */
 const VICTOIRES = {
   ko: ['Suprématie', 'Élimine tout : bâtiments et colons de chaque rival'],

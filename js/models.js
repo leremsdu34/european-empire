@@ -72,6 +72,9 @@ const NATURE = {
 };
 function up(g) { for (let i = 0; i < g.n.length; i += 3) { g.n[i] = 0; g.n[i + 1] = 1; g.n[i + 2] = 0; } }
 const _ng = {}; function natureGeo(k) { if (!_ng[k]) { const g = new GB(); NATURE[k](g); _ng[k] = g.build(); } return _ng[k]; }
+/* arbres vus de très haut : quelques facettes suffisent, à la couleur et à la carrure des vrais */
+const _nl = {}, NATURE_LOIN = { pine: [0.72, 1.7, 0x3f5c38], oak: [0.86, 1.5, 0x5e7436], birch: [0.76, 1.7, 0x748640], rust: [0.74, 1.5, 0x786434] };
+function natureLoin(k) { const q = NATURE_LOIN[k]; if (!q) return null; if (!_nl[k]) { const g = new GB(); g.cone(q[0], q[1], 0, 0.1, 0, q[2], { seg: 5, m: 'leaf' }); _nl[k] = g.build(); } return _nl[k]; }
 function cairnGeo(owner) { // site ancien à tenir : dolmen et pierres levées
   const g = new GB(); g.cyl(1.15, 1.35, 0.6, 0, -0.5, 0, 0xc4bfb2, { seg: 14, m: 'rock' }); for (const [x, z, h] of [[-0.42, 0.1, 0.95], [0.42, 0.15, 0.9], [0, -0.42, 0.95]]) g.box(0.3, h, 0.42, x, 0.05, z, 0xe6e2d8, { m: 'rock', taper: 0.86, ry: x * 0.5, rz: x * 0.08 }); g.rock(1, 0, 1.12, -0.05, 0xf0ece2, { m: 'rock', k: 1, s: [0.86, 0.2, 0.72] });
   for (let k = 0; k < 9; k++) { const a = k * 0.698 + 0.4, h = 0.6 + ((k * 7) % 4) * 0.17; g.box(0.26, h, 0.2, Math.cos(a) * 1.7, -0.12, Math.sin(a) * 1.7, 0xe2ded4, { m: 'rock', ry: -a, taper: 0.7, rx: Math.sin(k * 3) * 0.09, rz: Math.sin(k * 5) * 0.08 }); }

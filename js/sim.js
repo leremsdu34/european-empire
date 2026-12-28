@@ -126,7 +126,10 @@ class Sim {
   }
   findRes(kind, x, z, max = 14, u) {
     let best = null, bd = max; const w = this.world, n = w.n, res = w.res, Z = w.zones(), zu = u ? w.zoneAt(u.x, u.z) : w.zoneAt(x, z);
-    for (let i = 1; i < res.length; i++) { const r = res[i]; if (r.amt <= 0 || (kind === 'food' ? r.kind !== 'berry' && r.kind !== 'deer' : r.kind !== kind)) continue; const d = Math.abs(r.x - x) + Math.abs(r.z - z); if (d >= bd * 1.42) continue; const q = MM.hypot(r.x - x, r.z - z) + (r.n || 0) * 0.5; if (q >= bd) continue; if (u && u.bad === r.id) continue; if (r.kind !== 'deer') { const a = Math.floor(r.x), b = Math.floor(r.z); let ok = false; for (let k = 0; k < 8 && !ok; k++) { const m = (b + DZ[k]) * n + a + DX[k]; if (w.inside(a + DX[k], b + DZ[k]) && Z[m] === zu) ok = true; } if (!ok) continue; } bd = q; best = r; }
+    // seulement les cases à portée, puis les biches, qui bougent ; à distance égale, le plus ancien l'emporte
+    const voir = (r) => { if (r.amt <= 0 || (kind === 'food' ? r.kind !== 'berry' && r.kind !== 'deer' : r.kind !== kind)) return; const d = Math.abs(r.x - x) + Math.abs(r.z - z); if (d > bd * 1.42) return; const q = MM.hypot(r.x - x, r.z - z) + (r.n || 0) * 0.5; if (q > bd || (q === bd && (!best || r.id > best.id))) return; if (u && u.bad === r.id) return; if (r.kind !== 'deer') { const a = Math.floor(r.x), b = Math.floor(r.z); let ok = false; for (let k = 0; k < 8 && !ok; k++) { const m = (b + DZ[k]) * n + a + DX[k]; if (w.inside(a + DX[k], b + DZ[k]) && Z[m] === zu) ok = true; } if (!ok) return; } bd = q; best = r; };
+    const R = Math.ceil(max) + 1, ci = Math.floor(x), cj = Math.floor(z), A = w.resAt; for (let j = Math.max(0, cj - R); j <= Math.min(n - 1, cj + R); j++) for (let i = Math.max(0, ci - R); i <= Math.min(n - 1, ci + R); i++) { const e = A[j * n + i]; if (e) voir(res[e]); }
+    if (kind === 'food') { if (w.nbiches !== res.length) { w.nbiches = res.length; w.biches = res.filter((r) => r && r.kind === 'deer'); } for (const r of w.biches) voir(r); }
     return best;
   }
   nearestDrop(u, res) { let best = null, bd = 1e9; for (const b of this.blds.values()) { const D = BUILDINGS[b.t]; if (b.o !== u.o || b.p < 1 || !D.drop || !D.drop.includes(res)) continue; const d = this.dist(u, b); if (d < bd) { bd = d; best = b; } } return best; }
