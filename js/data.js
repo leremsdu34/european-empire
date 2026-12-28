@@ -250,6 +250,7 @@ const ARSENAL = {
 /* Portées (parties v >= 12) : chaque arme tire à une distance qui lui ressemble, pour que les lignes ne se collent pas. Les arcs gagnent un peu, le fusil, le char et le canon beaucoup.
    regime() est appelé par la partie en cours, à sa création et à chaque pas : une ancienne partie garde ses anciennes portées. */
 const ALLONGE = [1.2, 1.2, 1.2, 1.2, 1.3, 1.4, 1.5, 1.6];
+const V_CROIS = 28; // missiles de croisière des sous-marins, avion de transport posé où on l'indique (bases.js)
 const V_BASES = 22; // première option de partie des bases aériennes : tarmac, ponts d'envol, missiles du sous-marin (bases.js)
 const V_GARNISON = 25; // première option de partie des ports séparés et des blindés formés dans les bases militaires (garnison.js)
 const estPort = (t) => t === 'port' || t === 'portmil';

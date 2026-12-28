@@ -5,6 +5,7 @@
 'use strict';
 const TARMAC = { piste: 1.42, ouest: -1.6, est: 1.6, porte: [-1.2, -0.8], places: [[-1.2, 0.08, 'cargo', 'aeronef6'], [-0.28, 0.12, 'chasseur', 'avionpont', 'aeronef6'], [0.34, 0.12, 'chasseur', 'avionpont'], [1.3, -0.22, 'aeronef', 'aeronef6'], [1.3, 0.62, 'drone']] };
 const PONT_ADMET = { porteavions: ['avionpont', 'aeronef', 'chasseur', 'drone'], transport: ['aeronef'] }, PONT_FAIT = { porteavions: ['avionpont', 'aeronef'], transport: ['aeronef'] };
+const CROIS = { charge: 20, vitesse: 13, force: 2.4, zone: 1.7 }; // missile de croisière : secondes de recharge, cases par seconde, force par rapport à un tir ordinaire, rayon de l'explosion
 const vertical = (u) => u.t === 'aeronef';
 const estBase = (S, e) => !!e && e.hp > 0 && (e.u ? S.capPont(e) > 0 : S.o.v >= V_BASES && e.t === 'aerodrome' && e.p >= 1);
 
@@ -93,6 +94,25 @@ Object.assign(Sim.prototype, {
   },
   tickBases(u) { // appelé à chaque pas pour chaque unité ; vrai si elle n'a rien d'autre à faire
     if (UD(u).cls === 'nav') { if (this.capPont(u)) this.tickPont19(u); return false; } if (UD(u).cls !== 'air') return false; if (this.tickTarmac(u, this.stats(u))) return true; if (UNITS[u.t].pont) return this.tickVol19(u); if (u.base) u.tv = (u.tv || 0) + TICK; return false;
+  },
+  /* ---------- missile de croisière des sous-marins (parties v >= V_CROIS) ---------- */
+  croiseur(u) { return this.o.v >= V_CROIS && !!UNITS[u.t].sm && UD(u).mis > 9; }, // le U-14 autrichien n'a que son canon
+  rayonCrois() { return this.rayonPont(); },
+  croisiere(u, x, z, e) { // un missile vers un lieu ou une cible à terre ; u.cr : instant où le tube est rechargé
+    if (!this.croiseur(u) || this.t < (u.cr || 0)) return 'no'; if (e) { x = e.x; z = e.z; } const L = MM.hypot(x - u.x, z - u.z); if (L > this.rayonCrois() || (!e && this.world.water[Math.floor(z) * this.n + Math.floor(x)])) return 'loin';
+    if (!e) { let bd = 1.6; for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const d = MM.hypot(b.x - x, b.z - z) - b.s / 2; if (d < bd) { bd = d; e = b; } } if (e) { x = e.x; z = e.z; } } // tir au jugé : il frappe le bâtiment ennemi tout proche
+    u.cr = this.t + CROIS.charge; const st = this.stats(u);
+    this.shots.push({ id: this.nextId++, k: 'rocket', crois: 1, x: u.x, z: u.z, y: 0, tx: x, tz: z, tid: e ? e.id : 0, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(1, L / CROIS.vitesse), atk: Math.round(st.atk * CROIS.force), cls: 'nav', bonus: { bld: 1.6, arme: 'croisiere' }, splash: CROIS.zone }); this.ev.push({ k: 'shoot', p: 'rocket', x: u.x, z: u.z, tx: x, tz: z, y: 0.2, big: true, id: u.id, fl: 0 }); return 'ok';
+  },
+  /* ---------- l'avion de transport vient charger là où on le lui dit (parties v >= V_CROIS) ---------- */
+  charger(v, x, z) { // il se pose au plus près du lieu touché ; les soldats voisins montent ; renvoie leur nombre, ou -1 sans terrain
+    const s = this.world.proche(x, z, 14, (m) => this.degage((m % this.n) + 0.5, Math.floor(m / this.n) + 0.5, v.o)); if (!s) return -1; const o = { k: 'pose', x: s[0], z: s[1] }, q = MM.hypot(s[0] - v.x, s[1] - v.z);
+    if (v.sol && !v.gar && q < 2.5) { o.x = v.x; o.z = v.z; this.give(v, { k: 'idle' }); } else { if (q < 9 && !v.gar) { const a = q > 1 ? MM.atan2(v.x - s[0], v.z - s[1]) : v.dir + Math.PI; o.ax = clamp(s[0] + MM.sin(a) * 11, 2, this.n - 2); o.az = clamp(s[1] + MM.cos(a) * 11, 2, this.n - 2); } this.give(v, o); }
+    let c = this.charge(v), n = 0; const L = [...this.units.values()].filter((u) => u.t !== 'colon' && u.t !== 'eclaireur' && u.ord.k !== 'atk' && u.ord.k !== 'embarque' && this.monteur(u, v) && MM.hypot(u.x - o.x, u.z - o.z) < 14).sort((a, b) => MM.hypot(a.x - o.x, a.z - o.z) - MM.hypot(b.x - o.x, b.z - o.z) || a.id - b.id);
+    for (const u of L) { const p = UD(u).pop || 1; if (c + p > placesDe(v)) continue; c += p; n++; this.give(u, { k: 'embarque', id: v.id, x: o.x, z: o.z }); } return n;
+  },
+  retient(v) { // prêt à partir, il laisse monter ceux qui sont au pied de la rampe, douze secondes au plus
+    if (!(this.o.v >= V_CROIS)) return false; if (v.pa === undefined) v.pa = this.t; if (this.t - v.pa > 12 || this.charge(v) >= placesDe(v)) return false; for (const u of this.units.values()) if (u.ord.k === 'embarque' && u.ord.id === v.id && MM.hypot(u.x - v.x, u.z - v.z) < 7) return true; return false;
   },
   /* ---------- ordres ---------- */
   fabriquer(v, t) { const p = this.players[v.o]; if (!(PONT_FAIT[v.t] || []).includes(t) || !this.capPont(v)) return 'no'; const F = v.fq || (v.fq = []); if (F.length >= 5 || this.prisPont(v) + F.length >= this.capPont(v)) return 'no'; const c = this.cost(p, 'u', t); if (!this.can(p, c)) return 'res'; this.pay(p, c); F.push({ k: 'u', id: t, t: 0, T: UF(t, p.era, p.f).time, c, g: 0 }); return 'ok'; },
