@@ -8,7 +8,7 @@ const METIERS = {
 const M_CLES = Object.keys(METIERS);
 function metier(S, u) { // clé du métier d'après l'ordre en cours
   const o = u.ord; if (estNavire(u)) return u.t === 'pecheur' ? (o.k === 'gather' ? 'peche' : o.k === 'move' ? 'marche' : 'repos') : u.t === 'marchand' ? (o.k === 'negoce' ? 'negoce' : o.k === 'move' ? 'marche' : 'repos') : u.cg && u.cg.length ? 'passeur' : o.k === 'idle' ? 'passeur' : 'marche'; if (o.k === 'gather') { const r = S.world.res[o.id], k = r ? r.kind : o.kind; return { tree: 'bois', gold: 'or', stone: 'pierre', deer: 'chasse', berry: 'baies' }[k] || 'porte'; }
-  return { farm: 'ferme', build: 'chantier', repair: 'chantier', drop: 'porte', atk: 'milice', amove: 'milice', move: 'marche' }[o.k] || 'repos';
+  return { prospecte: 'sonde', garnir: 'marche', farm: 'ferme', build: 'chantier', repair: 'chantier', drop: 'porte', atk: 'milice', amove: 'milice', move: 'marche' }[o.k] || 'repos';
 }
 const metierNom = (k, era) => { const n = METIERS[k].n; return n[era] || n[0]; };
 /* insignes dessinés, sans lettres : cognée, pic, bloc, arc, panier, épi, maillet, hotte, épée, flèche, attente */

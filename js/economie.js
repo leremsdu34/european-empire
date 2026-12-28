@@ -6,7 +6,7 @@ const civil = (t) => UNITS[t].cls === 'work' || (UNITS[t].cls === 'nav' && !UNIT
 function economies(S) { // une valeur par joueur, zéro pour un peuple vaincu
   const v = S.players.map((p) => { let s = p.food + p.wood + p.gold + p.stone; if (S.cles) for (const k of CLES) s += p[k]; for (let e = (S.o.era || 0) + 1; e <= p.era; e++) s += coutTotal(ERAS[e].cost) + (S.cles && PASSAGE[e] ? coutTotal(PASSAGE[e]) : 0); for (const k in p.tech) if (p.tech[k] === 2) s += coutTotal(TECHS[k].cost); return s; });
   for (const u of S.units.values()) { if (civil(u.t)) v[u.o] += coutTotal(UNITS[u.t].cost); for (const c of u.cg || []) if (civil(c.t)) v[u.o] += coutTotal(UNITS[c.t].cost); }
-  for (const b of S.blds.values()) { v[b.o] += coutTotal(BUILDINGS[b.t].cost) * Math.min(1, b.p); for (const q of b.q || []) if (q.k !== 'u' || civil(q.id)) v[b.o] += coutTotal((q.k === 'era' ? ERAS : q.k === 'tech' ? TECHS : UNITS)[q.id].cost); }
+  for (const b of S.blds.values()) { v[b.o] += coutTotal(BUILDINGS[b.t].cost) * Math.min(1, b.p); if (b.gar) v[b.o] += b.gar.length * coutTotal(UNITS.colon.cost); for (const q of b.q || []) if (q.k !== 'u' || civil(q.id)) v[b.o] += coutTotal(q.k === 'mod' ? q.c : (q.k === 'era' ? ERAS : q.k === 'tech' ? TECHS : UNITS)[q.id].cost); }
   return v.map((s, i) => (S.players[i].alive ? Math.round(s) : 0));
 }
 const ecoFin = (S) => Math.max(regle(S.o, 'duree') * 60, S.o.ecoMin || 0), ecoReste = (S) => (vicOn(S.o, 'economie') ? ecoFin(S) - S.t : Infinity);

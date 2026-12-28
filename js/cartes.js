@@ -2,7 +2,7 @@
 'use strict';
 const VIF = { 0x1f56e0: '#2f86ff', 0xd4201c: '#ff2a1f', 0xf0b414: '#ffd60a', 0x8434c8: '#b44dff', 0x0f9a48: '#12e05c', 0x18c0c8: '#1ff0ff', 0xf27412: '#ff8a14', 0xee6cb4: '#ff7ac8' }; // couleurs des joueurs, avivées pour les points des cartes
 const vif = (o) => VIF[TEAM[o].hex] || '#' + TEAM[o].hex.toString(16).padStart(6, '0');
-const GISE = { fer: '#ff6b35', charbon: '#17161a', petrole: '#9a4dff' };
+const GISE = { fer: '#ff6b35', charbon: '#17161a', petrole: '#9a4dff', gold: '#ffcf2e', uranium: '#b6e13a' };
 const rgbN = (r, g, b) => (255 << 24 | b << 16 | g << 8 | r) >>> 0;
 const connuG = (S, q) => !S.connu || S.connu(q); // un gisement qui se prospecte reste caché tant qu'il n'est pas découvert
 const toileCarte = (c) => { // toile à la finesse de l'écran ; renvoie [contexte, largeur, hauteur] en points d'écran
@@ -66,7 +66,7 @@ Object.assign(UI, {
 
 /* ---------- carte des ressources ---------- */
 const NATURES = { // couleur du cercle, nom, dessin
-  bois: ['#2f9a3a', 'Bois', 'wood'], or: ['#ffcf2e', 'Or', 'gold'], pierre: ['#dfe5ea', 'Pierre', 'stone'], baies: ['#ff4f8a', 'Baies', 'baies'], gibier: ['#d08a4a', 'Gibier', 'gibier'], poisson: ['#35c8ee', 'Poisson', 'poisson'], fer: [GISE.fer, 'Fer', 'fer'], charbon: ['#77787f', 'Charbon', 'charbon'], petrole: [GISE.petrole, 'Pétrole', 'petrole'],
+  bois: ['#2f9a3a', 'Bois', 'wood'], or: ['#ffcf2e', 'Or', 'gold'], pierre: ['#dfe5ea', 'Pierre', 'stone'], baies: ['#ff4f8a', 'Baies', 'baies'], gibier: ['#d08a4a', 'Gibier', 'gibier'], poisson: ['#35c8ee', 'Poisson', 'poisson'], fer: [GISE.fer, 'Fer', 'fer'], charbon: ['#77787f', 'Charbon', 'charbon'], petrole: [GISE.petrole, 'Pétrole', 'petrole'], uranium: [GISE.uranium, 'Uranium', 'uranium'],
 };
 const NATURE_DE = { gold: 'or', stone: 'pierre', berry: 'baies', deer: 'gibier', fish: 'poisson' };
 const _images = {}; function imageNature(k, fini) { // le dessin de l'interface, utilisable sur une toile
@@ -76,7 +76,7 @@ function ressourcesVues(S) { // tout ce que le joueur a découvert et qui reste 
   const W = S.world, n = S.n, R = {}; for (const k in NATURES) R[k] = { L: [], reste: 0, n: 0 }; const vu = (x, z) => S.vis[Math.floor(z) * n + Math.floor(x)];
   for (const r of W.res) { if (!r || r.amt <= 0 || !vu(r.x, r.z)) continue; if (r.kind === 'tree') { R.bois.reste += r.amt; R.bois.n++; } else { const q = R[NATURE_DE[r.kind]]; if (!q) continue; q.L.push({ x: r.x, z: r.z }); q.reste += r.amt; } }
   for (const k in R) R[k].n = R[k].n || groupes(R[k].L, 5).length;
-  if (S.cles) { const M = new Map(); for (const b of S.blds.values()) if (BUILDINGS[b.t].cle && batVu(S, b)) M.set(b.x + ',' + b.z, b.o); for (const q of W.sites) if (vu(q.x, q.z) && connuG(S, q) && R[q.cle]) { const o = M.get(q.x + ',' + q.z); R[q.cle].L.push({ x: q.x, z: q.z, o, gros: q.gros }); R[q.cle].n++; } } return R;
+  if (S.cles) { const M = new Map(); for (const b of S.blds.values()) if (BUILDINGS[b.t].cle && batVu(S, b)) M.set(b.x + ',' + b.z, b.o); for (const q of W.sites) if (vu(q.x, q.z) && connuG(S, q) && R[q.cle === 'gold' ? 'or' : q.cle]) { const o = M.get(q.x + ',' + q.z); if (q.cle === 'gold') { R.or.L.push({ x: q.x, z: q.z, o, gros: q.gros }); R.or.n++; continue; } R[q.cle].L.push({ x: q.x, z: q.z, o, gros: q.gros }); R[q.cle].n++; } } return R;
 }
 function groupes(L, d) { // réunit les points proches : un seul signe par filon
   const G2 = []; for (const p of L) { let c = null; for (const q of G2) if (q.o === p.o && Math.hypot(q.x - p.x, q.z - p.z) < d) { c = q; break; } if (c) { c.x = (c.x * c.k + p.x) / (c.k + 1); c.z = (c.z * c.k + p.z) / (c.k + 1); c.k++; c.M.push(p); c.gros = c.gros || p.gros; } else G2.push({ ...p, k: 1, M: [p] }); }
@@ -87,7 +87,7 @@ Object.assign(UI, {
     const S = this.S, n = S.n, moi = this, sans = this.crSans || (this.crSans = new Set()); let R = ressourcesVues(S), signes = null, ech = 0, V = null, fond = null;
     const fin = () => { this.cr = null; removeEventListener('resize', taille); this.close(); };
     const b = this.modal('<div class="cr"><div class="crt"><h2>Ressources</h2><button class="sq" data-x aria-label="Fermer">' + ic('x') + '</button></div><div class="crc"><canvas aria-label="Carte des ressources découvertes"></canvas><div class="crz"><button class="sq" data-z="1.6" aria-label="Agrandir">+</button><button class="sq" data-z="0.625" aria-label="Réduire">−</button></div></div><div class="crl"></div><p class="sm">Touche la carte pour aller à cet endroit. Seuls les lieux déjà explorés apparaissent.</p></div>', fin), c = b.querySelector('canvas'), lg = b.querySelector('.crl');
-    const legende = () => { lg.innerHTML = Object.entries(NATURES).filter(([k]) => S.cles || !GISE[k]).map(([k, [t, nom, d]]) => { const q = R[k], pris = q.L.filter((e) => e.o !== undefined).length, u = GISE[k] ? (q.n > 1 ? ' gisements' : ' gisement') + (pris ? ', ' + pris + (pris > 1 ? ' exploités' : ' exploité') : '') : ''; return '<button data-k="' + k + '" aria-pressed="' + !sans.has(k) + '" style="--t:' + t + '"' + (q.n ? '' : ' class="nul"') + '>' + ic(d) + '<span><b>' + nom + '</b><small>' + (!q.n ? 'pas encore trouvé' : u ? q.n + u : nb(q.reste) + ' à prendre') + '</small></span></button>'; }).join(''); };
+    const legende = () => { lg.innerHTML = Object.entries(NATURES).filter(([k]) => (S.cles || !GISE[k]) && (k !== 'uranium' || (S.petr && this.me.era > 5 && NUCLEAIRE(this.me.f)))).map(([k, [t, nom, d]]) => { const q = R[k], pris = q.L.filter((e) => e.o !== undefined).length, u = GISE[k] ? (q.n > 1 ? ' gisements' : ' gisement') + (pris ? ', ' + pris + (pris > 1 ? ' exploités' : ' exploité') : '') : ''; return '<button data-k="' + k + '" aria-pressed="' + !sans.has(k) + '" style="--t:' + t + '"' + (q.n ? '' : ' class="nul"') + '>' + ic(d) + '<span><b>' + nom + '</b><small>' + (!q.n ? 'pas encore trouvé' : u ? q.n + u : nb(q.reste) + ' à prendre') + '</small></span></button>'; }).join(''); };
     const borne = () => { V.s = clamp(V.s, V.s0, V.s0 * 9); const m = Math.min(n / 2, V.w / 2 / V.s), h = Math.min(n / 2, V.h / 2 / V.s); V.x = clamp(V.x, m, n - m); V.z = clamp(V.z, h, n - h); };
     const place = () => { // un signe par filon, écartés les uns des autres s'ils se couvrent
       const d = V.r * 2, max = V.w * V.h / (d * d * 4); let L; for (const f of [0.95, 1.7, 2.6, 3.8, 5.5]) { L = []; for (const k in NATURES) if (!sans.has(k)) for (const q of groupes(R[k].L, d * (GISE[k] ? 0.95 : f) / V.s)) L.push({ ...q, nat: k, a: q.x * V.s, b: q.z * V.s }); if (L.length <= max) break; } /* vue de loin, on réunit davantage */ for (let t = 0; t < 30; t++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j]; let e = q.a - p.a, f = q.b - p.b; if (Math.abs(e) > d || Math.abs(f) > d) continue; let m = Math.hypot(e, f); if (m >= d) continue; if (m < 0.01) { e = 1; f = 0.3 * (i % 3 - 1); m = 1; } const o = (d - m) / 2 / m * 0.9; p.a -= e * o; p.b -= f * o; q.a += e * o; q.b += f * o; }

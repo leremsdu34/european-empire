@@ -66,6 +66,7 @@ World.prototype.gisements = function () { // un petit gisement de chaque sorte p
     if (best) pose(cle, best[0], best[1], 0); }); });
   const loin = (x, z) => { let d = 1e9; for (const s of this.starts) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; }, N = Math.max(2, Math.round(this.starts.length * 0.75));
   for (let q = 0; q < N; q++) for (const cle of CLES) { let best = null, bs = -1; for (let t = 0; t < 160; t++) { const i = rng.int(4, n - 6), j = rng.int(4, n - 6), d = loin(i + 1, j + 1); if (d < 17 || d <= bs - 6 || !bon(i, j, 5, zones)) continue; const v = d + rng.range(0, 6); if (v > bs) { bs = v; best = [i, j]; } } if (best) pose(cle, best[0], best[1], 1); }
+  if (this.profonds && this.o.v >= V_ENERGIE) this.profonds(); // energie.js
 };
 World.prototype.siteEn = function (i, j) { return this.siteAt && this.inside(i, j) ? this.sites[this.siteAt[j * this.n + i] - 1] || null : null; };
 
@@ -97,13 +98,14 @@ function aiCles(S, p, B, work, home, wips) {
     }
     const s1 = suite.includes(k), faut = s1 ? PASSAGE[p.era + 1][k] : 40; if (p[k] < faut && p.gold > (s1 && !n ? 180 : 650) && S.count(me, 'marche')) S.trade(me, k, true);
   }
+  if (S.petr) return aiEnergie(S, p, B, work, home, wips, equipe, envoie);
   if (p.era >= 6) { const el = S.courant(me), n = B.filter((b) => b.t === 'centrale'); if (!n.length) for (const g of ['stone', 'wood']) if (p[g] < 150 && p.gold > 260 && S.count(me, 'marche')) S.trade(me, g, true); if (!n.some((b) => b.p < 1) && (!n.length || el[0] > el[1]) && S.can(p, S.cost(p, 'b', 'centrale'))) { const us = equipe(home.x, home.z, 3); if (us.length) { const b = aiPlace(S, p, 'centrale', home, us.map((u) => u.id)); if (b) envoie(us, b); } } }
 }
 /* ---------- départ à une époque avancée (parties v >= 7) ----------
    Tout ce qui vient des âges d'avant est acquis, pour chaque peuple : recherches, ateliers, casernes, mines. Il ne reste à développer que ce qui est propre à l'époque de départ. */
-const ACQUIS = [['grenier', 5], ['scierie', 5, 'tree'], ['comptoir', 5, 'gold'], ['champ', 5, 'grenier'], ['champ', 5, 'grenier'], ['centrale', 9], ['aerodrome', 10], ['marche', 7], ['forge', 7], ['armes', 8], ['tir', 8], ['haras', 8], ['sanctuaire', 7], ['siege', 9], ['donjon', 10], ['tour', 9]]; // bâtiment, distance souhaitée, ce qu'il cherche ; jamais la merveille ni les murs
+const ACQUIS = [['grenier', 5], ['scierie', 5, 'tree'], ['comptoir', 5, 'gold'], ['champ', 5, 'grenier'], ['champ', 5, 'grenier'], ['centrale', 9], ['raffinerie', 11], ['roue', 9], ['moulin', 9], ['aerodrome', 10], ['marche', 7], ['forge', 7], ['armes', 8], ['tir', 8], ['haras', 8], ['sanctuaire', 7], ['siege', 9], ['donjon', 10], ['tour', 9]]; // bâtiment, distance souhaitée, ce qu'il cherche ; jamais la merveille ni les murs
 Object.assign(Sim.prototype, {
-  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
+  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles) && !(t.petr && !this.petr)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
   acquis(p) {
     const e0 = this.o.era || 0, w = this.world, n = w.n, i0 = p.i, h = [...this.blds.values()].find((b) => b.o === i0 && b.t === 'halle'); if (!e0 || !h) return;
     const mien = [...this.units.values()].filter((u) => u.o === i0);

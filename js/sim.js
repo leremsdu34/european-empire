@@ -26,7 +26,7 @@ class Sim {
     });
     if (!o.empty && o.v >= 7) this.players.forEach((p) => this.acquis(p));
     const fog = regle(o, 'fog'); if (fog && this.human >= 0) { if (fog === 2) for (const i of this.hum) this.players[i].mods.sat = 1; this.vis.fill(1); }
-    this.updateVis(); if (this.cles && this.human >= 0) { const s = this.world.starts[this.human]; for (const q of this.world.sites) if (!q.gros && MM.hypot(q.x - s.x, q.z - s.z) < 32) for (let b = -2; b < 4; b++) for (let a = -2; a < 4; a++) { const k = (q.j + b) * this.n + q.i + a; if (this.world.inside(q.i + a, q.j + b) && !this.vis[k]) this.vis[k] = 1; } } // les gisements du pays sont connus
+    this.updateVis(); if (this.cles && this.human >= 0) { const s = this.world.starts[this.human]; for (const q of this.world.sites) if (!q.gros && (!this.petr || q.cle !== 'petrole') && MM.hypot(q.x - s.x, q.z - s.z) < 32) for (let b = -2; b < 4; b++) for (let a = -2; a < 4; a++) { const k = (q.j + b) * this.n + q.i + a; if (this.world.inside(q.i + a, q.j + b) && !this.vis[k]) this.vis[k] = 1; } } // les gisements du pays sont connus
   }
   popMax() { return popMaxDe(this.o, this.players.length); } // js/foule.js
   estHumain(i) { return this.hum.includes(i); }
@@ -242,6 +242,8 @@ class Sim {
       case 'depose': this.deposer(u, o, st); break;
       case 'farm': this.farm(u, o, st); break;
       case 'build': this.build(u, o, st); break;
+      case 'prospecte': this.prospecte(u, o, st); break;
+      case 'garnir': this.garnir(u, o, st); break;
       case 'drop': { const b = this.blds.get(o.id); if (!b || !u.carry) { this.done(u); break; } if (this.approach(u, b, st)) { this.deposit(u); this.done(u); } break; }
     }
   }
@@ -281,7 +283,7 @@ class Sim {
   }
   afterBuild(u, o, b) {
     if (u.next && u.next.length) return this.done(u);
-    let f = null, bd = 9; for (const c of this.blds.values()) if (c.o === u.o && c.p < 1) { const q = MM.hypot(c.x - u.x, c.z - u.z); if (q < bd) { bd = q; f = c; } } if (f) return this.set(u, { k: 'build', id: f.id });
+    let f = null, bd = 9; for (const c of this.blds.values()) if (c.o === u.o && c.p < 1 && !BUILDINGS[c.t].mer) { const q = MM.hypot(c.x - u.x, c.z - u.z); if (q < bd) { bd = q; f = c; } } if (f) return this.set(u, { k: 'build', id: f.id });
     if (b) { if (b.t === 'champ') { const w = this.units.get(b.w); if (!w || w === u || w.ord.id !== b.id) { b.w = u.id; return this.set(u, { k: 'farm', id: b.id }); } } const D = BUILDINGS[b.t]; if (D.drop && b.t !== 'halle') { let best = null, q = 99; for (const k of D.drop[0] === 'food' ? ['food'] : D.drop[0] === 'wood' ? ['tree'] : ['gold', 'stone']) { const r = this.findRes(k, b.x, b.z, 10); if (r) { const e = MM.hypot(r.x - b.x, r.z - b.z); if (e < q) { q = e; best = r; } } } if (best) return this.set(u, { k: 'gather', id: best.id, kind: best.kind }); } }
     if (o.back) return this.set(u, o.back); this.done(u);
   }
@@ -296,6 +298,7 @@ class Sim {
       const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9), u = this.addUnit(q.id, b.o, s[0], s[1]); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id }); if (this.o.v >= V_BASES && b.t === 'aerodrome') this.garer(u, b);
       if (mer) this.lance(b, u); else if (UD(u).coupe) { const q = this.world.res[b.rr], r = q && q.kind === 'tree' ? q : this.findRes('tree', b.rx ?? b.x, b.rz ?? b.z, 26, u); if (r) this.set(u, { k: 'gather', id: r.id, kind: 'tree' }); else if (b.rx !== undefined) this.set(u, { k: 'move', x: b.rx, z: b.rz }); } else if (b.rr && u.t === 'colon') { const r = this.world.res[b.rr]; if (r) this.set(u, { k: 'gather', id: r.id, kind: r.kind }); } else if (b.rf && u.t === 'colon' && this.blds.get(b.rf)) this.set(u, { k: 'farm', id: b.rf }); else if (b.rx !== undefined) this.set(u, { k: u.t === 'colon' ? 'move' : 'amove', x: b.rx, z: b.rz });
     } else if (q.k === 'tech') { p.tech[q.id] = 2; this.applyFx(p, TECHS[q.id].fx); this.ev.push({ k: 'tech', o: b.o, id: q.id }); }
+    else if (q.k === 'mod') this.modernise(b, q);
     else { this.promote(p, q.id); this.don(p); p.aging = 0; this.ev.push({ k: 'era', o: b.o, e: q.id, x: b.x, z: b.z }); }
   }
   confie(i, oui) { // en ligne : l'ordinateur garde le peuple d'un joueur parti, sans engager de guerre en son nom, puis le lui rend
@@ -324,7 +327,7 @@ class Sim {
     for (const b of this.blds.values()) if (!b.seen && b.o !== this.human && v[Math.floor(b.z) * n + Math.floor(b.x)] === 2) b.seen = 1; }
   sees(x, z) { return this.vis[clamp(Math.floor(z), 0, this.n - 1) * this.n + clamp(Math.floor(x), 0, this.n - 1)] === 2; }
   checkEnd() {
-    if (this.over !== null) return; for (const p of this.players) { if (!p.alive) continue; let ok = false; for (const b of this.blds.values()) if (b.o === p.i && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate && !BUILDINGS[b.t].flat) { ok = true; break; } if (!ok && ![...this.units.values()].some((u) => u.o === p.i && (u.t === 'colon' || (u.cg && u.cg.some((c) => c.t === 'colon'))))) { p.alive = false; this.ev.push({ k: 'out', o: p.i }); for (const u of [...this.units.values()]) if (u.o === p.i) this.kill(u, null); }
+    if (this.over !== null) return; for (const p of this.players) { if (!p.alive) continue; let ok = false; for (const b of this.blds.values()) if (b.o === p.i && !BUILDINGS[b.t].wall && !BUILDINGS[b.t].gate && !BUILDINGS[b.t].flat && !BUILDINGS[b.t].mer) { ok = true; break; } if (!ok && ![...this.units.values()].some((u) => u.o === p.i && (u.t === 'colon' || (u.cg && u.cg.some((c) => c.t === 'colon'))))) { p.alive = false; this.ev.push({ k: 'out', o: p.i }); for (const u of [...this.units.values()]) if (u.o === p.i) this.kill(u, null); }
       if (vicOn(this.o, 'guerre') && p.alive && this.t > 5 && !this.count(p.i, 'halle')) { p.alive = false; this.ev.push({ k: 'out', o: p.i, chute: 1 }); for (const u of [...this.units.values()]) if (u.o === p.i) this.kill(u, null); }
       if (vicOn(this.o, 'richesse') && p.alive) { const m = regle(this.o, 'or'); if (p.gold >= m) { if (!p.rich) this.ev.push({ k: 'rich', o: p.i }); p.rich = (p.rich || 0) + 1; if (p.rich >= OR_TENIR) return this.end(p.i, 'richesse'); } else { if (p.rich) this.ev.push({ k: 'rich', o: p.i, perdu: 1 }); p.rich = 0; } }
       if (p.wonder > 0 && !this.count(p.i, 'grandcairn')) p.wonder = 0; if (vicOn(this.o, 'merveille') && p.wonder >= regle(this.o, 'merv') * 60) return this.end(p.i, 'cairn'); }

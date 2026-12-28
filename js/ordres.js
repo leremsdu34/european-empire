@@ -27,10 +27,20 @@ const ORDRES = {
   /* bâtiments */
   batir(S, o, t, cells, who, file) { // renvoie le nombre de chantiers ouverts
     if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
-    for (const c of cells.slice(0, 40)) { if (!Array.isArray(c) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) continue; const b = S.place(o, t, c[0], c[1], null); if (b && b.id) { if (q.length) S.order(q, { k: 'build', id: b.id }, n > 0 || !!file); n++; } else if (b === 'res') break; } return n;
+    for (const c of cells.slice(0, 40)) { if (!Array.isArray(c) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) continue; const b = S.place(o, t, c[0], c[1], null); if (b && b.id) { if (q.length && !BUILDINGS[t].mer) S.order(q, { k: 'build', id: b.id }, n > 0 || !!file); n++; } else if (b === 'res') break; } return n;
   },
   former(S, o, id, t) { const b = mien(S, o, id); return b && formable(S.o, t, b.t) ? S.train(b, t) : 'no'; },
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
+  /* énergie : prospecter un lieu, moderniser un bâtiment */
+  prospecter(S, o, ids, x, z) { // le plus proche y va seul, les autres gardent leur travail
+    if (!S.petr || S.players[o].era < 5 || !nombre(x) || !nombre(z)) return 'no'; x = clamp(x, 1, S.n - 1); z = clamp(z, 1, S.n - 1); const w = S.world, eau = !!w.water[Math.floor(z) * S.n + Math.floor(x)], L = miens(S, o, ids).filter((u) => (eau ? estNavire(u) && S.players[o].era >= 6 : u.t === 'colon')), d = (u) => MM.hypot(u.x - x, u.z - z); if (!L.length) return 'no';
+    const u = L.reduce((a, b) => (d(b) < d(a) ? b : a)), q = u.ord.k === 'prospecte' ? u.ord.back : u.ord; S.give(u, { k: 'prospecte', x, z, back: q && (q.k === 'gather' || q.k === 'farm' || q.k === 'negoce') ? q : null }); return 'ok';
+  },
+  /* mines à garnison */
+  garnir(S, o, ids, id) { const b = mien(S, o, id); if (b && S.garnison(b)) S.envoieMine(miens(S, o, ids).filter((u) => u.t === 'colon'), b); },
+  appeler(S, o, id, n) { const b = mien(S, o, id); return b && Number.isInteger(n) && S.appelle(b, clamp(n, 1, PLACES_MINE)) ? 'ok' : 'no'; },
+  sortir(S, o, id, n) { const b = mien(S, o, id); return b && b.gar && Number.isInteger(n) && S.sortir(b, clamp(n, 1, PLACES_MINE)) ? 'ok' : 'no'; },
+  moderniser(S, o, id) { const b = mien(S, o, id); return b ? S.moderniser(b) : 'no'; },
   epoque(S, o, id) { const b = mien(S, o, id); return b && b.t === 'halle' ? S.advance(b) : 'no'; },
   annuler(S, o, id, i) { const b = mien(S, o, id), v = S.units.get(id); if (v && v.o === o && v.fq && v.fq[i]) { S.pay(S.players[o], v.fq[i].c, -1); S.solde(S.players[o]); v.fq.splice(i, 1); return; } if (b && Number.isInteger(i)) S.cancel(b, i); },
   echanger(S, o, r, achat) { return ['food', 'wood', 'stone'].includes(r) || (S.cles && CLES.includes(r) && cleUtile(S.players[o], r)) ? S.trade(o, r, !!achat) : 'no'; },
