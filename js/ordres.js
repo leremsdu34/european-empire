@@ -3,12 +3,12 @@
    Un ordre reçu n'est pas fiable : chacun vérifie que l'objet appartient bien à celui qui ordonne. */
 'use strict';
 const nombre = (v) => typeof v === 'number' && isFinite(v);
-const BUTS = { move: 1, amove: 1, gather: 1, build: 1, drop: 1, atk: 1, embarque: 1, negoce: 1 };
+const BUTS = { move: 1, amove: 1, gather: 1, build: 1, drop: 1, atk: 1, embarque: 1, negoce: 1, depose: 1 };
 const ORDRES = {
   /* unités */
   aller(S, o, ids, ord, file) {
     const q = miens(S, o, ids).map((u) => u.id); if (!q.length || !ord || !BUTS[ord.k]) return; const c = { k: ord.k };
-    if (ord.k === 'move' || ord.k === 'amove') { if (!nombre(ord.x) || !nombre(ord.z)) return; c.x = clamp(ord.x, 0.5, S.n - 0.5); c.z = clamp(ord.z, 0.5, S.n - 0.5); } else { if (!Number.isInteger(ord.id)) return; c.id = ord.id; if (ord.k === 'gather') { const r = S.world.res[ord.id]; if (!r) return; c.kind = r.kind; } }
+    if (ord.k === 'move' || ord.k === 'amove' || ord.k === 'depose') { if (!nombre(ord.x) || !nombre(ord.z)) return; c.x = clamp(ord.x, 0.5, S.n - 0.5); c.z = clamp(ord.z, 0.5, S.n - 0.5); } else { if (!Number.isInteger(ord.id)) return; c.id = ord.id; if (ord.k === 'gather') { const r = S.world.res[ord.id]; if (!r) return; c.kind = r.kind; } }
     if (ord.k === 'atk') { const e = S.get(c.id); if (!e || !S.foe(e.o, o)) return; } S.order(q, c, !!file);
   },
   halte(S, o, ids) { miens(S, o, ids).forEach((u) => S.give(u, { k: 'idle' })); },

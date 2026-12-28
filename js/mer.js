@@ -2,7 +2,6 @@
 'use strict';
 const MER_MIN = 38; // plus petite étendue d'eau, en cases, qui mérite un port
 const estNavire = (u) => !!u.u && UNITS[u.t].cls === 'nav';
-const PLACES = 10; // places à bord d'un transport
 
 Object.assign(World.prototype, {
   /* eau navigable : assez loin des rives pour que la coque ne touche pas */
@@ -78,8 +77,8 @@ Object.assign(Sim.prototype, {
   /* ---------- transport de troupes ---------- */
   charge(v) { let n = 0; for (const c of v.cg || []) n += UD(c).pop || 1; return n; },
   embarque(u, o, st) {
-    const v = this.units.get(o.id); if (!v || v.o !== u.o || this.charge(v) + (UD(u).pop || 1) > PLACES) { this.done(u); return; } u.act = 0;
-    if (MM.hypot(v.x - u.x, v.z - u.z) < 3.7) { u.ord = { k: 'idle' }; u.next = null; u.path = null; u.carry = 0; (v.cg = v.cg || []).push(u); this.units.delete(u.id); this.ev.push({ k: 'bord', o: u.o, x: u.x, z: u.z }); return; }
+    const v = this.units.get(o.id); if (!v || v.o !== u.o || this.charge(v) + (UD(u).pop || 1) > placesDe(v)) { this.done(u); return; } u.act = 0;
+    if (MM.hypot(v.x - u.x, v.z - u.z) < (estNavire(v) ? 3.7 : 2.1)) { u.ord = { k: 'idle' }; u.next = null; u.path = null; u.carry = 0; (v.cg = v.cg || []).push(u); this.units.delete(u.id); this.ev.push({ k: 'bord', o: u.o, x: u.x, z: u.z, v: v.t }); return; }
     if (!u.path) this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0); if (this.step(u, st.speed)) { u.att = (u.att || 0) + TICK; if (u.att > 45) { u.att = 0; this.done(u); } }
   },
   debarque(u, o, st) {
@@ -90,7 +89,7 @@ Object.assign(Sim.prototype, {
   /* ordres donnés à un groupe qui contient des navires ; renvoie vrai si tout est traité */
   ordreMer(us, ord, queue) {
     const w = this.world, N = us.filter(estNavire), T = us.filter((u) => !estNavire(u)); if (!N.length && ord.k !== 'embarque') return false;
-    if (ord.k === 'embarque') { const v = this.units.get(ord.id); if (!v || !T.length) return true; const a = T.reduce((p, q) => (MM.hypot(q.x - v.x, q.z - v.z) < MM.hypot(p.x - v.x, p.z - v.z) ? q : p)), zone = w.zoneAt(a.x, a.z); let bord = w.versTerre(v.x, v.z, zone, 6), mer = null; if (!bord || MM.hypot(bord[0] - v.x, bord[1] - v.z) > 3.2) { mer = w.versEau(a.x, a.z, w.nzoneAt(v.x, v.z)); if (!mer) return true; bord = w.versTerre(mer[0], mer[1], zone, 8); if (!bord) return true; this.give(v, { k: 'move', x: mer[0], z: mer[1] }); } let c = this.charge(v); T.forEach((u) => { const q = UD(u).pop || 1; if (UD(u).cls === 'air' || c + q > PLACES) return; c += q; this.give(u, { k: 'embarque', id: v.id, x: bord[0], z: bord[1] }, queue); }); return true; }
+    if (ord.k === 'embarque') { const v = this.units.get(ord.id); if (!v || !T.length) return true; if (!estNavire(v)) { this.monter(T, v, queue); return true; } const a = T.reduce((p, q) => (MM.hypot(q.x - v.x, q.z - v.z) < MM.hypot(p.x - v.x, p.z - v.z) ? q : p)), zone = w.zoneAt(a.x, a.z); let bord = w.versTerre(v.x, v.z, zone, 6), mer = null; if (!bord || MM.hypot(bord[0] - v.x, bord[1] - v.z) > 3.2) { mer = w.versEau(a.x, a.z, w.nzoneAt(v.x, v.z)); if (!mer) return true; bord = w.versTerre(mer[0], mer[1], zone, 8); if (!bord) return true; this.give(v, { k: 'move', x: mer[0], z: mer[1] }); } let c = this.charge(v); T.forEach((u) => { const q = UD(u).pop || 1; if (!this.monteur(u, v) || c + q > placesDe(v)) return; c += q; this.give(u, { k: 'embarque', id: v.id, x: bord[0], z: bord[1] }, queue); }); return true; }
     if (T.length) this.order(T.map((u) => u.id), ord, queue);
     if (ord.k === 'move' || ord.k === 'amove') {
       const k = Math.floor(clamp(ord.z, 0, w.n - 1)) * w.n + Math.floor(clamp(ord.x, 0, w.n - 1)), terre = !w.water[k], plein = N.filter((u) => u.cg && u.cg.length && terre); plein.forEach((u) => this.give(u, { k: 'debarque', x: ord.x, z: ord.z }, queue));
@@ -116,7 +115,7 @@ function aiMer(S, p, U, B, work, home, wips, erect, spare) {
   if (!P.length) return; const b = P[0], zone = S.zonePort(b); let bancs = 0; const Z = w.nzones(); for (const r of w.res) if (r && r.kind === 'fish' && r.amt > 60 && Z[Math.floor(r.z) * w.n + Math.floor(r.x)] === zone) bancs++;
   const veut = (t, k) => { if ((n[t] || 0) >= k || b.q.length > 1 || UNITS[t].era > p.era) return false; if (!spare(S.cost(p, 'u', t))) return false; return S.train(b, t) === 'ok'; };
   const voisins = S.players.filter((q) => q.i !== p.i && q.alive && S.ports(q.i, zone).length), ennemis = voisins.filter((q) => S.foe(q.i, p.i)), amis = voisins.length - ennemis.length, faux = { u: 1, o: p.i, x: b.x, z: b.z };
-  veut('pecheur', Math.min(4, Math.ceil(bancs / 2))); if (amis) veut('marchand', Math.min(3, p.era)); if (voisins.length || p.era > 2) { veut('galere', [0, 1, 2, 2, 3, 3, 4, 4][p.era] + (ennemis.length ? 1 : 0)); if (ennemis.length || p.era > 4) veut('vaisseau', [0, 0, 0, 1, 1, 2, 2, 3][p.era]); }
+  veut('pecheur', Math.min(4, Math.ceil(bancs / 2))); if (amis) veut('marchand', Math.min(3, p.era)); if (voisins.length || p.era > 2) { veut('galere', [0, 1, 2, 2, 3, 3, 4, 4][p.era] + (ennemis.length ? 1 : 0)); if (p.era > 6) veut('sousmarin', ennemis.length ? 2 : 1); if (ennemis.length || p.era > 4) veut('vaisseau', [0, 0, 0, 1, 1, 2, 2, 3][p.era]); }
   for (const u of navs) if (u.ord.k === 'idle') { if (u.t === 'pecheur' && S.bancPres(u, u.x, u.z)) S.give(u, { k: 'gather', id: 0, kind: 'fish' }); else if (u.t === 'marchand' && S.meilleureEscale(u, b)) S.give(u, { k: 'negoce', id: 0, home: b.id }); }
   const G = navs.filter((u) => UNITS[u.t].atk && u.ord.k === 'idle'); if (DIFF[S.o.diff].attaque && G.length >= 2 && S.t > (A.flotte || 0) && !S.enPaix()) { let c = null, bd = 1e9; for (const e of S.blds.values()) { if (!S.foe(e.o, p.i) || BUILDINGS[e.t].wall || BUILDINGS[e.t].flat) continue; const q = w.versEau(e.x, e.z, zone, 7); if (!q) continue; const d = MM.hypot(e.x - b.x, e.z - b.z) - (e.t === 'port' ? 30 : 0); if (d < bd) { bd = d; c = q; } } if (c) { S.order(G.map((u) => u.id), { k: 'amove', x: c[0], z: c[1] }); A.flotte = S.t + Math.max(110, DIFF[S.o.diff].rythme); } }
   if (p.alarm && S.t - p.alarm < 5 && G.length) { const q = w.versEau(p.ax, p.az, zone, 7); if (q) S.order(G.map((u) => u.id), { k: 'amove', x: q[0], z: q[1] }); }

@@ -26,5 +26,16 @@ Tous les enregistrements sont sous licence [CC0 1.0](https://creativecommons.org
 - Mer et vent : sons de synthèse de [NiceToDev](https://github.com/NiceToDev/NiceToDev.UI)
 - Instruments : [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) et [VCSL](https://github.com/sgossner/VCSL), Versilian Studios ; [violoncelle](https://github.com/sfzinstruments/karoryfer-bigcat.cello), Karoryfer Samples et bigcat ; [guitare classique](https://github.com/freepats/spanish-classical-guitar), Roberto (FreePats) ; [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), Versilian Studios et Karoryfer Samples
 
+## Matériels de l'époque contemporaine (28/12/2026)
+
+Modèles 3D dessinés pour ce jeu (js/arsenal.js), d'après les formes connues des appareils réels : aucune image ni aucun modèle repris. Noms et équipements vérifiés dans :
+
+- VBMR Griffon, Suffren, SM U-14 (Autriche-Hongrie), Tupolev Tu-143 : articles de Wikipédia en anglais du même nom.
+- Autriche : « List of equipment of the Austrian Armed Forces » (Wikipédia). Aucun sous-marin aujourd'hui : le U-14 de 1915-1918 le remplace. L'AW169 est un hélicoptère polyvalent, pas un hélicoptère d'attaque.
+- Italie, Allemagne, Royaume-Uni : listes des aéronefs militaires en service (Wikipédia). Grèce : listes de l'armée de l'air et de l'armée de terre (Wikipédia), globalsecurity.org pour la marine.
+- Espagne : migflug.com (EF-18, A400M, MQ-9), lamoncloa.gob.es (Isaac Peral).
+- Union soviétique : matériels de la fin des années 1980. Noms des chars, navires, hélicoptère, avion de transport et sous-marin repris de connaissances générales, sans page consultée, comme pour l'Ariete C2, le Leopard 2E, le Dragón, le Lince et le Husar.
+- Forces, vitesses et capacités sont réglées pour l'équilibre du jeu, pas pour l'exactitude.
+
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).
