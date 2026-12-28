@@ -31,6 +31,10 @@
   <symbol id="i-fer" viewBox="0 0 24 24"><path fill="#7d8791" d="M2 17 5 11h14l3 6z"/><path fill="#b9c3cc" d="M5 11 7 8h10l2 3z"/><path fill="#5d666f" d="M2 17h20v2H2z"/><path fill="#e0673a" d="M8 13h8l1 2H7z"/></symbol>
   <symbol id="i-charbon" viewBox="0 0 24 24"><path fill="#4b4d55" stroke="#c9ced8" stroke-width="1.200" stroke-linejoin="round" d="M3 17 5 10l6-5 7 3 3 8-5 4H7z"/><path fill="#7f838e" d="m5 10 6-5 3 5-4 3z"/><path fill="#2a2b30" d="m10 13 4-3 7 6-5 4z"/></symbol>
   <symbol id="i-petrole" viewBox="0 0 24 24"><path fill="#1d1a26" stroke="#c9b8f0" stroke-width="1.400" d="M12 2.500c4 5.500 6.500 8.500 6.500 12a6.500 6.500 0 0 1-13 0c0-3.500 2.500-6.500 6.500-12z"/><path fill="none" stroke="#a78be0" stroke-width="1.800" stroke-linecap="round" d="M8.500 14.500a3.500 3.500 0 0 0 3 3.500"/></symbol>
+  <symbol id="i-carte" viewBox="0 0 24 24"><path fill="#e8d3a2" stroke="#8a6238" stroke-width="1.200" stroke-linejoin="round" d="M2 6l6.500-2.500 7 2.500L22 3.500V18l-6.500 2.500-7-2.500L2 20.500z"/><path fill="none" stroke="#b58a56" stroke-width="1.200" d="M8.500 3.500V18M15.500 6v14.500"/><circle cx="6" cy="10" r="2" fill="#2f9a3a"/><circle cx="12" cy="13.500" r="2" fill="#e0a800"/><circle cx="18.500" cy="9.500" r="2" fill="#e5533d"/></symbol>
+  <symbol id="i-baies" viewBox="0 0 24 24"><path fill="none" stroke="#5fae4a" stroke-width="1.800" stroke-linecap="round" d="M12 3v5M12 6c-3 0-5 2-5.500 5M12 6c3 0 5 2 5.500 5"/><g fill="#ff4f8a" stroke="#8e1f48" stroke-width="1"><circle cx="7" cy="14" r="4"/><circle cx="17" cy="14" r="4"/><circle cx="12" cy="18" r="4"/></g></symbol>
+  <symbol id="i-gibier" viewBox="0 0 24 24"><path fill="none" stroke="#f0dcb4" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" d="M9.500 10C6 9 5 6 5 2.500M5.500 6 2.500 4.500M14.500 10c3.500-1 4.500-4 4.500-7.500M18.500 6l3-1.500"/><path fill="#d08a4a" d="M8 10h8l1.500 2.500L15 14l-1 6-2 1.500L10 20l-1-6-2.500-1.500z"/><circle cx="12" cy="19.500" r="1.400" fill="#2a1a12"/></symbol>
+  <symbol id="i-poisson" viewBox="0 0 24 24"><path fill="#7fdcf5" stroke="#1d7fa3" stroke-width="1" stroke-linejoin="round" d="M2 12c3-5 9-6.500 14-1.500L22 6v12l-6-4.500C11 18.500 5 17 2 12z"/><circle cx="6.500" cy="11" r="1.200" fill="#10303e"/></symbol>
   <symbol id="i-elec" viewBox="0 0 24 24"><path fill="#ffd95e" stroke="#b9801c" stroke-width="1" stroke-linejoin="round" d="M13.500 2 5 13.500h5.500L9 22l9-12h-5.500z"/></symbol>
   <symbol id="i-pop" viewBox="0 0 24 24"><g fill="#f4e9d2"><circle cx="9" cy="8" r="4"/><path d="M1.500 21c0-5 3-8 7.500-8s7.500 3 7.500 8z"/><circle cx="17" cy="9" r="3" opacity=".6"/><path opacity=".6" d="M17 13.500c3.500 0 5.500 2.500 5.500 6.500H18c0-3-.8-5-2.500-6.300z"/></g></symbol>
   <symbol id="i-army" viewBox="0 0 24 24"><g stroke="#f4e9d2" stroke-width="2.200" stroke-linecap="round" fill="none"><path d="M4 4l12 12M20 4 8 16M5.500 13.500l5 5M18.500 13.500l-5 5M8 16l-3.500 3.500M16 16l3.500 3.500"/></g></symbol>
@@ -68,6 +72,7 @@
     <button id="b-idle" class="rb" aria-label="Villageois inactif suivant"><svg><use href="#i-idle"/></svg><i id="idlen"></i></button>
     <button id="b-box" class="rb" aria-label="Sélection par cadre"><svg><use href="#i-box"/></svg></button>
     <button id="b-vue" class="rb" aria-label="Remettre la vue droite" hidden><svg viewBox="0 0 24 24"><path d="M12 2l4 10H8z" fill="#e5533d"/><path d="M12 22L8 12h8z" fill="#f4e9d2"/></svg></button>
+    <button id="b-carte" class="rb" aria-label="Carte des ressources"><svg><use href="#i-carte"/></svg></button>
     <button id="b-home" class="rb" aria-label="Aller au bâtiment principal"><svg><use href="#i-home"/></svg></button>
     <div id="grp"></div>
   </div>
@@ -121,7 +126,7 @@
 <script src="js/couverture.js"></script>
 <script src="js/sons.js"></script><script src="js/audio.js"></script>
 <script src="js/ordres.js"></script><script src="js/etat.js"></script><script src="js/reseau.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/ui.js"></script><script src="js/cartes.js"></script>
 <script src="js/clavier.js"></script><script src="js/salon.js"></script>
 <script src="js/main.js"></script>
 <script src="js/relais.js"></script>

@@ -50,7 +50,7 @@ Object.assign(UI, {
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); this.bin(); return; }
     if (k === 'pageup' || k === 'pagedown') { G.R.view.d *= k === 'pageup' ? 0.88 : 1.14; e.preventDefault(); return; }
     this.apprend(e); const i = GRILLE.indexOf(c); if (i >= 0) { if (!e.repeat && !$('panel').hidden && this.acts[i]) { this.fois = e.shiftKey ? 5 : 1; this.act(i); this.fois = 1; const b = $('cmd').children[i]; if (b) { b.classList.add('vif'); setTimeout(() => b.classList.remove('vif'), 130); } } return; }
-    const b = { ' ': 'b-home', h: 'b-home', '.': 'b-idle', i: 'b-idle', o: 'b-army', p: 'b-pause', m: 'b-dip' }[k]; if (b) { e.preventDefault(); if (!e.repeat) $(b).click(); } else if (k === 'l') G.full();
+    const b = { ' ': 'b-home', h: 'b-home', '.': 'b-idle', i: 'b-idle', o: 'b-army', p: 'b-pause', m: 'b-dip', k: 'b-carte' }[k]; if (b) { e.preventDefault(); if (!e.repeat) $(b).click(); } else if (k === 'l') G.full();
   },
   /* ---------- groupes ---------- */
   vivants(n) { const a = (this.grp[n] || []).filter((i) => this.S.get(i)); if (this.grp[n] && a.length !== this.grp[n].length) { if (a.length) this.grp[n] = a; else delete this.grp[n]; } return a; },
