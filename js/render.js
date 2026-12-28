@@ -191,9 +191,9 @@ class Renderer {
   water(n) {
     const m = new T3.ShaderMaterial({ uniforms: U, transparent: true, vertexShader: 'varying vec3 vWP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vWP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: GL_FOG + `uniform sampler2D uData; uniform vec3 uSun;
  void main(){ vec2 w=vWP.xz; float h=texture2D(uData,w/uN).g*4.-2.; float d=-.1-h; if(d<-.12) discard; float t=uTime;
- vec2 a=texture2D(uNoise,w*.11+vec2(t*.018,t*.011)).ba-.5, b=texture2D(uNoise,w*.23-vec2(t*.021,-t*.015)).ab-.5; vec3 N=normalize(vec3((a.x+b.x)*.55,1.,(a.y+b.y)*.55)); vec3 V=normalize(cameraPosition-vWP);
+ vec2 a=texture2D(uNoise,w*.11+vec2(t*.018,t*.011)).ba-.5, b=texture2D(uNoise,w*.23-vec2(t*.021,-t*.015)).ab-.5; float loin=smoothstep(45.,115.,length(cameraPosition-vWP)); vec3 N=normalize(vec3((a.x+b.x)*.55*(1.-.8*loin),1.,(a.y+b.y)*.55*(1.-.8*loin))); vec3 V=normalize(cameraPosition-vWP);
  float fr=.05+.6*pow(1.-max(dot(N,V),0.),3.); vec3 c=mix(vec3(.10,.40,.42),vec3(.012,.11,.19),smoothstep(.0,1.15,d)); c=mix(c,vec3(.45,.62,.78),fr);
- c+=vec3(1.,.9,.7)*pow(max(dot(reflect(-V,N),uSun),0.),90.)*2.2; c+=vec3(.05,.09,.08)*smoothstep(.58,.8,texture2D(uNoise,w*.3+a*.25+t*.01).g);
+ c+=vec3(1.,.9,.7)*pow(max(dot(reflect(-V,N),uSun),0.),90.)*2.2*(1.-loin); c+=vec3(.05,.09,.08)*smoothstep(.58,.8,texture2D(uNoise,w*.3+a*.25+t*.01).g);
  float fo=texture2D(uNoise,w*.4+vec2(t*.03,0.)).g; float line=smoothstep(.2,.02,d+(fo-.5)*.13)+smoothstep(.05,.0,abs(d-.3-.05*sin(t*1.2+w.x*.4+w.y*.3)))*.45*step(.45,fo); c=mix(c,vec3(.86,.94,.95),clamp(line,0.,1.)*.75);
  gl_FragColor=vec4(brume(c),clamp(smoothstep(-.1,.45,d)*.5+.45+fr,0.,.97));
  #include <tonemapping_fragment>
