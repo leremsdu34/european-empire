@@ -1,7 +1,7 @@
 /* European Empire — ordinateur et tablette : souris, raccourcis clavier, groupes d'unités, curseurs, écran. Le tactile du téléphone est dans ui.js. */
 'use strict';
 const GRILLE = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB']; // places physiques des touches : même dessin sur tous les claviers
-const HAUT = 60; // hauteur, en points, de la zone du haut qui fait monter la vue
+const BANDE = 60; // hauteur, en points, des zones du haut et du bas qui font monter et descendre la vue
 const CLAVIERS = ['AZERTQSDFGWXCVB', 'QWERTASDFGZXCVB', 'QWERTASDFGYXCVB'];
 const svgCur = (d, x, y, rep) => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke="#1a0c15" stroke-width="1.600" stroke-linejoin="round">' + d + '</svg>') + '") ' + x + ' ' + y + ', ' + rep;
 const MANCHE = '<path fill="#a8713c" d="m5 27 14-15 2.500 2.500L7.500 29.500z"/>';
@@ -17,7 +17,7 @@ const CURSEURS = {
   pose: 'crosshair',
 };
 Object.assign(UI, {
-  grp: {}, lettres: CLAVIERS[0], souris: false, sx: -1, sy: -1, sb: false, sorti: 0, hd: 0,
+  grp: {}, lettres: CLAVIERS[0], souris: false, sx: -1, sy: -1, sb: false, sorti: 0, sv: 0, hd: 0,
   /* ---------- type d'écran ---------- */
   ecran() { // pc : souris et grand écran ; tab : grand écran tactile ; sinon téléphone
     const w = innerWidth, h = innerHeight, fin = matchMedia('(hover:hover) and (pointer:fine)').matches || this.souris, pc = fin && w >= 900 && h >= 560, tab = !pc && Math.min(w, h) >= 600, c = document.documentElement.classList;
@@ -29,8 +29,8 @@ Object.assign(UI, {
     const m = G.store('clavier'); if (CLAVIERS.includes(m)) this.lettres = m; else if (!/^fr/i.test(navigator.language || 'fr')) this.lettres = CLAVIERS[1];
     try { navigator.keyboard.getLayoutMap().then((l) => { const s = GRILLE.map((k) => (l.get(k) || '').toUpperCase()).join(''); if (s.length === 15) { this.lettres = s; this.sig = ''; } }, () => {}); } catch (_) { /* non proposé par ce navigateur : on apprend la disposition à l'usage */ }
     addEventListener('keydown', (e) => this.touche(e)); addEventListener('keyup', (e) => G.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { G.keys.clear(); this.sx = -1; this.sorti = 0; });
-    addEventListener('resize', () => this.ecran()); addEventListener('pointerdown', (e) => this.pointeur(e), true); addEventListener('pointermove', (e) => { this.pointeur(e); if (e.pointerType === 'mouse') { this.sx = e.clientX; this.sy = e.clientY; this.sb = !!e.target.closest?.('button'); this.sorti = 0; } }, true);
-    document.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && this.sx >= 0 && Math.min(e.clientY, this.sy) <= HAUT && e.clientX > 0 && e.clientX < innerWidth - 1) this.sorti = performance.now() + 1500; this.sx = -1; }); this.ecran();
+    addEventListener('resize', () => this.ecran()); addEventListener('pointerdown', (e) => this.pointeur(e), true); addEventListener('pointermove', (e) => { this.pointeur(e); if (e.pointerType === 'mouse') { this.sx = e.clientX; this.sy = e.clientY; this.sb = !!e.target.closest?.('button,#panel,#mini'); this.sorti = 0; } }, true);
+    document.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && this.sx >= 0 && e.clientX > 0 && e.clientX < innerWidth - 1) { this.sv = Math.min(e.clientY, this.sy) <= BANDE ? 1 : Math.max(e.clientY, this.sy) >= innerHeight - 1 - BANDE ? -1 : 0; this.sorti = this.sv ? performance.now() + 1500 : 0; } this.sx = -1; }); this.ecran();
     const cv = $('c'); cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !G.live()) return; if (this.mode?.k === 'place' && !e.buttons && !(BUILDINGS[this.mode.t].wall && this.mode.trace)) this.movePlace(G.R.ground3(e.clientX, e.clientY), true); const n = performance.now(); if (n - (this.ht || 0) > 90 && !e.buttons) { this.ht = n; this.curseur(e.clientX, e.clientY); } });
     $('grp').onclick = (e) => { const b = e.target.closest('button'); if (!b || this.gl) { this.gl = 0; return; } if (b.dataset.n === '+') { const n = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((q) => !this.vivants(q).length); if (n) this.formeGroupe(n); } else this.groupe(+b.dataset.n); };
     let gt = 0; $('grp').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); clearTimeout(gt); this.gl = 0; if (b && +b.dataset.n) gt = setTimeout(() => { this.gl = 1; this.formeGroupe(+b.dataset.n); }, 480); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('grp').addEventListener(t, () => clearTimeout(gt));
@@ -74,10 +74,10 @@ Object.assign(UI, {
     }
     if (c !== this.cc) { this.cc = c; st.cursor = CURSEURS[c]; }
   },
-  bord(dt) { // la vue glisse quand la souris touche le bord de l'écran ; en haut, la zone est large, et sortir par le haut de la fenêtre ne l'arrête pas aussitôt
-    if (!this.souris || !G.opt.bord || !document.hasFocus()) return; const w = innerWidth, h = innerHeight, b = 5, n = performance.now(); if (this.sx < 0) { if (n < this.sorti) G.pan(0, 760 * dt); return; }
+  bord(dt) { // la vue glisse quand la souris touche le bord de l'écran ; en haut et en bas, la zone est large, et sortir de la fenêtre par là ne l'arrête pas aussitôt
+    if (!this.souris || !G.opt.bord || !document.hasFocus()) return; const w = innerWidth, h = innerHeight, b = 5, n = performance.now(); if (this.sx < 0) { if (n < this.sorti) G.pan(0, this.sv * 760 * dt); return; }
     const x = this.sx <= b ? 1 : this.sx >= w - 1 - b ? -1 : 0; let y = this.sy <= b ? 1 : this.sy >= h - 1 - b ? -1 : 0;
-    if (y || this.sy > HAUT || this.sb) this.hd = 0; else { this.hd = this.hd || n; if (n - this.hd > 120) y = clamp(1.25 - this.sy / HAUT, 0.35, 1); } // de plus en plus vite vers le haut ; un simple passage ou un bouton ne déclenche rien
+    const m = Math.min(this.sy, h - 1 - this.sy); if (y || m > BANDE || this.sb) this.hd = 0; else { this.hd = this.hd || n; if (n - this.hd > 120) y = (this.sy < h / 2 ? 1 : -1) * clamp(1.25 - m / BANDE, 0.35, 1); } // de plus en plus vite vers le bord ; un simple passage, un bouton, le panneau ou la mini-carte ne déclenche rien
     if (x || y) G.pan(x * 760 * dt, y * 760 * dt);
   },
   zoom(e) { const v = G.R.view, d0 = v.d, k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0012), d1 = clamp(d0 * k, 6.5, G.R.dmax()), g = G.R.ground3(e.clientX, e.clientY); if (Math.hypot(g.x - v.x, g.z - v.z) < d0 * 3) { v.x += (g.x - v.x) * (1 - d1 / d0); v.z += (g.z - v.z) * (1 - d1 / d0); } v.d = d1; },
