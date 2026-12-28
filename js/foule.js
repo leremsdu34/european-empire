@@ -5,7 +5,10 @@
    demande moins de calcul qu'une ancienne partie à 8 joueurs de 100, et l'affichage d'une grande bataille autant de triangles qu'avant à 100. */
 const QUOTA = [400, 400, 400, 280, 220, 180, 150, 130, 120];
 const quotaPop = (n) => QUOTA[Math.min(n, 8)];
-const popMaxDe = (o, n) => (o.v >= 9 ? Math.min(regle(o, 'pop') || 999, quotaPop(n)) : regle(o, 'pop') || 100);
+/* le joueur peut choisir une autre population avant la partie, même au-dessus du conseil (v >= 10) ; à la v 9, le conseil était un plafond */
+const popMaxDe = (o, n) => (o.v >= 10 ? regle(o, 'pop') || quotaPop(n) : o.v >= 9 ? Math.min(regle(o, 'pop') || 999, quotaPop(n)) : regle(o, 'pop') || 100);
+const popChoix = (n) => [...REGLES.pop.o.slice(1).filter((e) => e[0] !== quotaPop(n)), [0, quotaPop(n) + ' (conseillée)']].sort((a, b) => (a[0] || quotaPop(n)) - (b[0] || quotaPop(n)));
+const popMot = (v, n) => { const q = quotaPop(n); return !v || v === q ? 'Le meilleur choix à ' + n + ' joueurs' : v < q ? 'Armées réduites, jeu plus léger' : 'Peut ralentir le jeu, conseil : ' + q; };
 /* un logis abrite plus de monde quand la ville grandit : hutte 6, immeuble 14, résidence 16 */
 const LOGIS = [6, 6, 8, 9, 10, 12, 14, 16];
 const placesLogis = (S, b) => (b.t === 'chaumiere' && S.o.v >= 9 ? LOGIS[S.players[b.o].era] : BUILDINGS[b.t].pop || 0);

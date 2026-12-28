@@ -166,7 +166,7 @@ const REGLES = {
   merv: { t: 'Merveille debout pendant', d: 4, o: [[2, '2 min'], [4, '4 min'], [8, '8 min']], si: 'merveille' },
   allies: { t: 'Victoire partagée entre alliés', d: 1, o: [[1, 'Oui'], [0, 'Non']] },
   paix: { t: 'Paix au départ', d: 0, o: [[0, 'Aucune'], [5, '5 min'], [10, '10 min'], [20, '20 min']] },
-  pop: { t: 'Population maximale', d: 0, o: [[0, 'Selon le nombre de joueurs'], [50, '50'], [75, '75'], [100, '100'], [150, '150']] },
+  pop: { t: 'Population maximale', d: 0, o: [[0, 'Selon le nombre de joueurs'], [50, '50'], [75, '75'], [100, '100'], [150, '150'], [200, '200'], [250, '250'], [300, '300'], [400, '400'], [500, '500']] },
   dep: { t: 'Ressources de départ', d: 1, o: [[1, 'Normales'], [3, 'Riches'], [8, 'Abondantes']], neuf: 1 },
   gis: { t: 'Gisements', d: 1, o: [[0.6, 'Rares'], [1, 'Normaux'], [2, 'Généreux']], neuf: 1 },
   fog: { t: 'Carte', d: 0, o: [[0, 'À explorer'], [1, 'Relief connu'], [2, 'Tout visible']], neuf: 1 },

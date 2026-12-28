@@ -185,8 +185,12 @@ const UI = {
   regles(cur, k, n = cur.factions ? cur.factions.length : (cur.foes || 1) + 1) { // n : nombre de peuples dans la partie
     // k = 'vic' ou une clé de REGLES
     if (k === 'vic') return '<div class="vic"><div class="op seg">' + Object.entries(VICTOIRES).map(([v, q]) => '<button data-k="vic" data-v="' + v + '" class="' + (vicOn(cur, v) ? 'on' : '') + '" aria-pressed="' + vicOn(cur, v) + '">' + q[0] + '</button>').join('') + '</div><p>' + Object.entries(VICTOIRES).filter(([v]) => vicOn(cur, v)).map(([, q]) => '<b>' + q[0] + '.</b> ' + q[1] + '.').join('<br>') + '</p></div>';
-    let o = REGLES[k].o, v = regle(cur, k); if (k === 'pop') { const vieux = cur.seed !== undefined && !(cur.v >= 9), q = quotaPop(n); o = vieux ? o.slice(1) : [[0, q + ' (' + n + ' joueurs)'], ...o.slice(1).filter((e) => e[0] < q)]; if (!vieux && v >= q) v = 0; }
-    return this.ligne(REGLES[k].t, 'data-k="r:' + k + '"', o, v);
+    let o = REGLES[k].o, v = regle(cur, k), mot = '';
+    if (k === 'pop') { // partie en cours d'une ancienne version : ses anciennes limites
+      const q = quotaPop(n), vieux = cur.seed !== undefined ? cur.v || 0 : 10; if (v === q) v = 0;
+      if (vieux < 9) { o = o.slice(1).filter((e) => e[0] <= 150); v = v || 100; } else { o = popChoix(n); if (vieux < 10) { o = o.filter((e) => e[0] < q); if (v > q) v = 0; } mot = '<p class="sm' + (v > q ? ' avert' : '') + '">' + popMot(v, n) + '</p>'; }
+    }
+    return this.ligne(REGLES[k].t, 'data-k="r:' + k + '"', o, v) + mot;
   },
   regleSet(cur, k, v) { // renvoie false si le choix est refusé
     if (k === 'vic') { const a = (cur.vic || VIC_DEF).slice(), i = a.indexOf(v); if (i >= 0) { if (a.length === 1) return false; a.splice(i, 1); } else a.push(v); cur.vic = a; } else cur.r = { ...(cur.r || {}), [k.slice(2)]: +v };
