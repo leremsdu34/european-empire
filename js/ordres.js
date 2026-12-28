@@ -11,7 +11,10 @@ const ORDRES = {
     if (ord.k === 'move' || ord.k === 'amove' || ord.k === 'depose') { if (!nombre(ord.x) || !nombre(ord.z)) return; c.x = clamp(ord.x, 0.5, S.n - 0.5); c.z = clamp(ord.z, 0.5, S.n - 0.5); } else { if (!Number.isInteger(ord.id)) return; c.id = ord.id; if (ord.k === 'gather') { const r = S.world.res[ord.id]; if (!r) return; c.kind = r.kind; } }
     if (ord.k === 'atk') { const e = S.get(c.id); if (!e || !S.foe(e.o, o)) return; } S.order(q, c, !!file);
   },
-  halte(S, o, ids) { miens(S, o, ids).forEach((u) => S.give(u, { k: 'idle' })); },
+  halte(S, o, ids) { miens(S, o, ids).forEach((u) => { u.ms = null; S.give(u, { k: 'idle' }); }); },
+  /* porte-avions : envoyer les avions vers un ennemi ou un lieu, les rappeler */
+  envoler(S, o, ids, x, z, id) { if (!nombre(x) || !nombre(z)) return; const e = id && S.get(id), ms = e && S.foe(e.o, o) ? { k: 'atk', id: e.id } : { k: 'zone', x: clamp(x, 1, S.n - 1), z: clamp(z, 1, S.n - 1) }; miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.mission(v, { ...ms }); }); },
+  rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.rappel(v); }); },
   cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */
   batir(S, o, t, cells, who, file) { // renvoie le nombre de chantiers ouverts

@@ -54,7 +54,7 @@ class Sim {
   /* ---------- création ---------- */
   addUnit(t, o, x, z) {
     const era = this.players[o].era, fa = this.players[o].f, d = UF(t, era, fa), u = { id: this.nextId++, u: 1, t, o, e: era, f: fa, x, z, px: x, pz: z, dir: this.rng.range(0, 6.28), hp: 0, ord: { k: 'idle' }, path: null, cd: 0, scan: this.rng.next(), carry: 0, ct: null, act: 0, stuck: 0 };
-    u.hp = this.maxHp(u); this.units.set(u.id, u); this.players[o].pop += d.pop || 1; return u;
+    u.hp = this.maxHp(u); this.units.set(u.id, u); this.players[o].pop += d.pop ?? 1; return u;
   }
   addBuilding(t, o, i, j, done) {
     const d = BUILDINGS[t], b = { id: this.nextId++, t, o, i, j, s: d.size, x: i + d.size / 2, z: j + d.size / 2, hp: 1, p: done ? 1 : 0, q: [], cd: 0 };
@@ -166,12 +166,12 @@ class Sim {
   }
   kill(e, src) {
     e.hp = 0; const p = this.players[e.o];
-    if (e.u) { this.units.delete(e.id); p.pop -= UD(e).pop || 1; p.st.lost++; for (const c of e.cg || []) { p.pop -= UD(c).pop || 1; p.st.lost++; } this.ev.push({ k: 'die', e }); }
+    if (e.u) { this.units.delete(e.id); p.pop -= UD(e).pop ?? 1; p.st.lost++; if (e.pont) p.st.lost += e.pont.length; for (const c of e.cg || []) { p.pop -= UD(c).pop || 1; p.st.lost++; } this.ev.push({ k: 'die', e }); }
     else { this.blds.delete(e.id); this.stamp(e, false); if (e.p >= 1) p.cap -= placesLogis(this, e); e.q.forEach((q) => { if (q.k === 'era') p.aging = 0; if (q.k === 'tech') p.tech[q.id] = 0; }); this.ev.push({ k: 'raze', e }); }
   }
   fire(u, e, st, d) { const L = MM.hypot(e.x - u.x, e.z - u.z), pj = u.u ? (d.sm && !e.u ? 'rocket' : d.proj) : ['pebble', 'arrow', 'arrow', 'arrow', 'bullet', 'bullet', 'bullet', 'rocket'][this.players[u.o].era], v = { rock: 8, jav: 11, bomb: 5, bullet: 40, shell: 19, rocket: 14, pebble: 13, torpille: 5.5 }[pj] || 14; this.shots.push({ id: this.nextId++, k: pj, x: u.x, z: u.z, y: u.u ? (d.cls === 'air' ? 3 : pj === 'torpille' ? 0 : d.cls === 'cav' || d.cls === 'nav' ? 0.8 : 0.6) : BUILDINGS[u.t].h * 0.85, tx: e.x, tz: e.z, tid: e.id, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(pj === 'bullet' ? 0.06 : pj === 'bomb' ? 0.6 : 0.15, L / v), atk: st.atk, cls: d.cls || 'bld', bonus: d.bonus, splash: d.splash || 0 }); this.ev.push({ k: 'shoot', p: pj, x: u.x, z: u.z, tx: e.x, tz: e.z, y: u.u ? (d.cls === 'air' ? 2.6 : d.cls === 'cav' || d.cls === 'siege' ? 0.65 : 0.58) : BUILDINGS[u.t].h * 0.85, big: d.cls === 'siege' || !!d.eng || (d.cls === 'nav' && pj !== 'arrow'), id: u.id, fl: d.flanc ? 1 : 0 }); }
   strike(u, e, st, d) { // u à portée de e
-    this.face(u, e); u.act = 1; if (u.cd > 0) return; u.cd = d.rate; u.swing = this.t; if (d.sm) u.tir = this.t;
+    this.face(u, e); u.act = 1; if (u.cd > 0) return; u.cd = d.rate; u.swing = this.t; if (u.mun) u.mun--; if (d.sm) u.tir = this.t;
     if (d.proj) this.fire(u, e, st, d); else { this.damage(u, e, st.atk, false, d.cls, d.bonus); this.ev.push({ k: 'hit', x: e.x, z: e.z, b: !e.u }); }
   }
   engage(u, e, st, d) { // poursuit et frappe ; vrai si la cible n'est plus valable
@@ -211,6 +211,7 @@ class Sim {
   }
   tickUnit(u) {
     if (u.hp <= 0) return; u.px = u.x; u.pz = u.z; u.mv = 0; if (u.cd > 0) u.cd -= TICK; if (u.chute) { if (this.t < u.chute) return; u.chute = 0; } // en parachute
+    if (UNITS[u.t].nb) this.tickPont(u); else if (UNITS[u.t].pont && this.tickVol(u)) return; // porte-avions et avions embarqués (moderne.js)
     const d = UD(u), st = this.stats(u), o = u.ord;
     switch (o.k === 'amove' && !d.atk && !d.heal ? 'move' : o.k) {
       case 'idle': {

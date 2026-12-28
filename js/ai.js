@@ -3,7 +3,7 @@
 function aiThink(S, p) {
   const D = DIFF[S.o.diff], W = S.world, me = p.i, A = (p.a = p.a || { wave: D.wave, next: D.first, spot: {} });
   const U = [], B = []; for (const u of S.units.values()) if (u.o === me) U.push(u); for (const b of S.blds.values()) if (b.o === me) B.push(b);
-  const work = U.filter((u) => u.t === 'colon'), army = U.filter((u) => u.t !== 'colon' && u.t !== 'eclaireur' && !estNavire(u)), by = {}, wip = {};
+  const work = U.filter((u) => u.t === 'colon'), army = U.filter((u) => u.t !== 'colon' && u.t !== 'eclaireur' && !estNavire(u) && !UNITS[u.t].pont), by = {}, wip = {};
   for (const b of B) { if (b.p >= 1) by[b.t] = (by[b.t] || 0) + 1; else wip[b.t] = (wip[b.t] || 0) + 1; }
   const all = (t) => (by[t] || 0) + (wip[t] || 0), hall = B.find((b) => b.t === 'halle' && b.p >= 1), home = hall || B[0] || { x: U[0]?.x || 5, z: U[0]?.z || 5, i: 5, j: 5, s: 2 };
   const amp = ampleur(S), target = Math.round(D.workers[p.era] * (1 + (amp - 1) * [0, 0.08, 0.16, 0.24, 0.3, 0.32, 0.34, 0.35][p.era])), nextEra = ERAS[p.era + 1] && { cost: S.cost(p, 'era', p.era + 1) }, saving = nextEra && !p.aging && work.length >= target * 0.8 && S.eraReady(p), ec = { ...(saving ? nextEra.cost : {}) };

@@ -54,4 +54,51 @@ Object.assign(Sim.prototype, {
     if (u.t !== 'cargo' || !u.cg || !u.cg.length || (ord.k !== 'move' && ord.k !== 'amove')) return false;
     const w = this.world, s = w.proche(ord.x, ord.z, 3, (k) => !!w.pass(k, u.o, this.own)); if (!s) return false; this.give(u, { k: 'depose', x: s[0], z: s[1] }, queue); return true;
   },
+  /* ---------- porte-avions ----------
+     v.pont : avions à bord ; v.ms : mission en cours, { k: 'atk', id } ou { k: 'zone', x, z } ; v.ord.ap : le navire se rapproche de lui-même d'une cible trop lointaine.
+     Chaque avion en vol garde base (son navire), mun (tirs restants) et tv (temps de vol). */
+  rayonPont() { return this.n > 400 ? 90 : 45; },
+  avionsEnVol(v) { const L = []; for (const u of this.units.values()) if (u.base === v.id) L.push(u); return L; },
+  avionNeuf(v) { const u = this.addUnit('avionpont', v.o, v.x, v.z); this.units.delete(u.id); u.base = v.id; u.rt = 0; v.pont.push(u); },
+  mission(v, ms) { v.ms = ms; for (const u of this.avionsEnVol(v)) if (u.mun > 0) this.set(u, ms.k === 'atk' ? { k: 'atk', id: ms.id } : { k: 'amove', x: ms.x, z: ms.z }); },
+  rappel(v) { v.ms = null; v.calme = this.t + 15; if (v.ord.ap) this.set(v, { k: 'idle' }); for (const u of this.avionsEnVol(v)) this.set(u, { k: 'apponte' }); },
+  tickPont(v) {
+    const nb = UNITS[v.t].nb; if (!v.pont) { v.pont = []; for (let i = 0; i < nb; i++) this.avionNeuf(v); }
+    const P = v.pont; for (const j of P) { const mx = this.maxHp(j); j.hp = Math.min(mx, j.hp + (mx * TICK) / 12); if (j.rt > 0) j.rt -= TICK; } if (v.cat > 0) v.cat -= TICK;
+    if ((this.tickN + v.id) % 20 === 0) { // une fois par seconde : avions perdus à remplacer, ennemi qui approche
+      if (P.length + this.avionsEnVol(v).length < nb) { v.neuf = (v.neuf || 0) + 1; const p = this.players[v.o], c = UNITS.avionpont.cost; if (v.neuf >= UNITS.avionpont.time && this.can(p, c)) { this.pay(p, c); v.neuf = 0; this.avionNeuf(v); } } else v.neuf = 0;
+      const j = P[0]; if (!v.ms && j && !(v.calme > this.t)) { j.x = v.x; j.z = v.z; const e = this.findEnemy(j, 16, UD(j)); if (e && e.u) v.ms = { k: 'atk', id: e.id }; }
+    }
+    const m = v.ms; if (!m) return; const c = m.k === 'atk' ? this.get(m.id) : m, fin = () => { v.ms = null; if (v.ord.ap) this.set(v, { k: 'idle' }); };
+    if (m.k === 'atk' && (!c || c.hp <= 0 || !this.foe(c.o, v.o) || this.cachee(c, v.o))) return fin();
+    if (MM.hypot(c.x - v.x, c.z - v.z) > this.rayonPont()) { // trop loin : le navire s'approche d'abord, trois tentatives au plus
+      if (v.ord.k !== 'idle') return; const w = this.world, d0 = MM.hypot(c.x - v.x, c.z - v.z), q = (m.n || 0) < 3 && w.versEau(c.x, c.z, w.nzoneAt(v.x, v.z), this.rayonPont() - 2); m.n = (m.n || 0) + 1;
+      if (!q || MM.hypot(q[0] - v.x, q[1] - v.z) < 3 || MM.hypot(q[0] - c.x, q[1] - c.z) > d0) { this.ev.push({ k: 'portee', o: v.o, x: v.x, z: v.z }); return fin(); } this.set(v, { k: 'move', x: q[0], z: q[1], ap: 1 }); return;
+    }
+    if (v.ord.ap) this.set(v, { k: 'idle' }); if (v.cat > 0) return;
+    const i = P.findIndex((j) => !(j.rt > 0) && j.hp >= this.maxHp(j) * 0.98); if (i < 0) { if (m.k === 'zone' && m.parti) v.ms = null; return; }
+    const u = P.splice(i, 1)[0]; v.cat = 0.9; m.parti = 1; u.x = u.px = v.x + MM.sin(v.dir) * 2; u.z = u.pz = v.z + MM.cos(v.dir) * 2; u.dir = v.dir; u.tv = 0; u.mun = 8; u.cd = 0; u.vz = undefined; u.e = v.e; this.units.set(u.id, u);
+    this.set(u, m.k === 'atk' ? { k: 'atk', id: m.id } : { k: 'amove', x: m.x, z: m.z }); this.ev.push({ k: 'envol', o: v.o, x: v.x, z: v.z });
+  },
+  tickVol(u) { // vrai quand l'avion rentre : le reste du temps, il se bat comme les autres
+    u.tv = (u.tv || 0) + TICK; let v = this.units.get(u.base);
+    if (!v) { for (const q of this.units.values()) if (UNITS[q.t].nb && q.o === u.o && q.pont && q.pont.length + this.avionsEnVol(q).length < UNITS[q.t].nb) { v = q; u.base = q.id; break; } if (!v) { if (u.tv > 90) { this.kill(u, null); return true; } if (u.ord.k === 'apponte') this.set(u, { k: 'idle' }); return false; } } // navire coulé : un autre l'accueille, sinon il vole jusqu'à la panne sèche
+    if (u.ord.k !== 'apponte') { if (u.ord.k !== 'idle' && u.mun > 0 && u.tv < 80) return false; this.set(u, { k: 'apponte' }); }
+    u.act = 0; if (MM.hypot(v.x - u.x, v.z - u.z) < 0.9) { this.units.delete(u.id); u.ord = { k: 'idle' }; u.next = null; u.path = null; u.rt = 6; v.pont.push(u); this.ev.push({ k: 'pose', o: u.o, x: v.x, z: v.z }); return true; }
+    u.path = [[v.x, v.z]]; u.path.ok = true; u.pi = 0; this.step(u, this.stats(u).speed); return true;
+  },
 });
+/* adversaire ordinateur : un porte-avions, qui se poste à portée du rival le plus proche et lance ses avions par vagues */
+function aiPont(S, p, navs, port) {
+  const A = p.a, w = S.world, foes = S.players.filter((q) => q.alive && S.foe(q.i, p.i)), Z = w.ntaille[S.zonePort(port)]; const a = navs.some((u) => UNITS[u.t].nb) || port.q.some((q) => q.id === 'porteavions');
+  if (!a && A.expT === undefined && Z >= 400 && foes.length && S.t > 120) { // il met de côté, peu à peu, de quoi le payer
+    const C = S.cost(p, 'u', 'porteavions'), E = (A.caisse = A.caisse || {}); let ok = true; for (const k in C) { const r = C[k] - (E[k] || 0); if (r > 0 && p[k] > (k === 'petrole' ? 9 : 60)) { const v = Math.min(r, Math.ceil(p[k] * 0.2)); p[k] -= v; E[k] = (E[k] || 0) + v; } if ((E[k] || 0) < C[k]) ok = false; }
+    if (ok && port.q.length < 3) { for (const k in E) p[k] += E[k]; A.caisse = null; if (S.train(port, 'porteavions') === 'ok') port.q.unshift(port.q.pop()); }
+  }
+  if (!DIFF[S.o.diff].attaque || S.enPaix() || S.t < A.next) return; const R = S.rayonPont();
+  for (const v of navs) if (UNITS[v.t].nb && !v.ms && v.ord.k === 'idle' && v.pont && v.pont.filter((j) => !(j.rt > 0)).length > 2 && S.t > (v.vague || 0)) {
+    let c = null, bd = 1e9; for (const e of S.blds.values()) { const D = BUILDINGS[e.t]; if (!S.foe(e.o, p.i) || D.wall || D.flat) continue; const d = MM.hypot(e.x - v.x, e.z - v.z); if (d < bd) { bd = d; c = e; } } if (!c) return;
+    v.vague = S.t + Math.max(60, DIFF[S.o.diff].rythme * 0.6); if (bd < R) { S.mission(v, { k: 'zone', x: c.x, z: c.z }); continue; }
+    const q = w.versEau(c.x, c.z, w.nzoneAt(v.x, v.z), R - 4); if (q) { const d = MM.hypot(q[0] - v.x, q[1] - v.z), k = Math.min(1, Math.max(0, d - R * 0.6) / (d || 1)), m = w.versEau(v.x + (q[0] - v.x) * k, v.z + (q[1] - v.z) * k, w.nzoneAt(v.x, v.z)); if (m) S.give(v, { k: 'move', x: m[0], z: m[1] }); }
+  }
+}
