@@ -126,9 +126,9 @@ class Sim {
   freeSpot(b, tx, tz) { let best = null, bd = 1e9; for (let r = 1; r < 6 && !best; r++) for (let i = b.i - r; i < b.i + b.s + r; i++) for (let j = b.j - r; j < b.j + b.s + r; j++) { if (i >= b.i - r + 1 && i < b.i + b.s + r - 1 && j >= b.j - r + 1 && j < b.j + b.s + r - 1) continue; if (!this.free(i + 0.5, j + 0.5, b.o)) continue; const d = MM.hypot(i + 0.5 - tx, j + 0.5 - tz); if (d < bd) { bd = d; best = [i + 0.5, j + 0.5]; } } return best || [b.x, b.z]; }
   near(x, z, r, fn) { const g = this.grid, a0 = Math.floor((x - r) / 4), a1 = Math.floor((x + r) / 4), b0 = Math.floor((z - r) / 4), b1 = Math.floor((z + r) / 4); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = g.get(a * 1000 + b); if (c) for (const u of c) fn(u); } }
   findEnemy(u, r, d, st = u.u ? this.stats(u) : d) {
-    let best = null, bs = 1e9; const only = d.onlyBld, mer = estNavire(u);
-    if (!only) this.near(u.x, u.z, r, (e) => { if (!this.foe(e.o, u.o) || e.hp <= 0 || (UD(e).cls === 'air' && st.range < 2) || this.horsAtteinte(u, d, e)) return; const q = MM.hypot(e.x - u.x, e.z - u.z); if (q > r) return; if (u.u && estNavire(e) !== mer && UD(u).cls !== 'air' && UD(e).cls !== 'air' && (st.range < 2 || q > st.range)) return; const s = q - (d.bonus && d.bonus[UD(e).cls] ? 1.5 : 0) + (UD(e).cls === 'work' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
-    if (!best && u.u && !d.ciel) for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const q = this.dist(u, b); if (q > r || (mer && q > st.range)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
+    let best = null, bs = 1e9; const only = d.onlyBld, mer = estNavire(u), R = this.portee(u, st, d);
+    if (!only) this.near(u.x, u.z, r, (e) => { if (!this.foe(e.o, u.o) || e.hp <= 0 || (UD(e).cls === 'air' && st.range < 2) || this.horsAtteinte(u, d, e)) return; const q = MM.hypot(e.x - u.x, e.z - u.z); if (q > r) return; if (u.u && estNavire(e) !== mer && UD(u).cls !== 'air' && UD(e).cls !== 'air' && (st.range < 2 || q > R) || (R > st.range && estNavire(e) && q > st.range + 1.5)) return; const s = q - (d.bonus && d.bonus[UD(e).cls] ? 1.5 : 0) + (UD(e).cls === 'work' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
+    if (!best && u.u && !d.ciel) for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const q = this.dist(u, b); if (q > r || (mer && q > R)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
     return best;
   }
   findRes(kind, x, z, max = 14, u) {
@@ -166,19 +166,19 @@ class Sim {
   }
   kill(e, src) {
     e.hp = 0; const p = this.players[e.o];
-    if (e.u) { this.units.delete(e.id); p.pop -= UD(e).pop ?? 1; p.st.lost++; if (e.pont) p.st.lost += e.pont.length; for (const c of e.cg || []) { p.pop -= UD(c).pop || 1; p.st.lost++; } this.ev.push({ k: 'die', e }); }
+    if (e.u) { this.units.delete(e.id); p.pop -= UD(e).pop ?? 1; p.st.lost++; if (e.pont) { p.st.lost += e.pont.length; for (const j of e.pont) p.pop -= UD(j).pop ?? 1; } for (const c of e.cg || []) { p.pop -= UD(c).pop || 1; p.st.lost++; } this.ev.push({ k: 'die', e }); }
     else { this.blds.delete(e.id); this.stamp(e, false); if (e.p >= 1) p.cap -= placesLogis(this, e); e.q.forEach((q) => { if (q.k === 'era') p.aging = 0; if (q.k === 'tech') p.tech[q.id] = 0; }); this.ev.push({ k: 'raze', e }); }
   }
-  fire(u, e, st, d) { const L = MM.hypot(e.x - u.x, e.z - u.z), pj = u.u ? (d.sm && (!e.u || UD(e).cls === 'air') ? 'rocket' : d.proj) : ['pebble', 'arrow', 'arrow', 'arrow', 'bullet', 'bullet', 'bullet', 'rocket'][this.players[u.o].era], v = { rock: 8, jav: 11, bomb: 5, bullet: 40, shell: 19, rocket: 14, pebble: 13, torpille: 5.5 }[pj] || 14; this.shots.push({ id: this.nextId++, k: pj, x: u.x, z: u.z, y: u.u ? (d.cls === 'air' ? 3 : pj === 'torpille' || u.pl ? 0 : d.cls === 'cav' || d.cls === 'nav' ? 0.8 : 0.6) : BUILDINGS[u.t].h * 0.85, tx: e.x, tz: e.z, tid: e.id, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(pj === 'bullet' ? 0.06 : pj === 'bomb' ? 0.6 : 0.15, L / v), atk: st.atk, cls: d.cls || 'bld', bonus: d.bonus, splash: d.splash || 0 }); this.ev.push({ k: 'shoot', p: pj, x: u.x, z: u.z, tx: e.x, tz: e.z, y: u.u ? (d.cls === 'air' ? 2.6 : d.cls === 'cav' || d.cls === 'siege' ? 0.65 : 0.58) : BUILDINGS[u.t].h * 0.85, big: d.cls === 'siege' || !!d.eng || (d.cls === 'nav' && pj !== 'arrow'), id: u.id, fl: d.flanc ? 1 : 0 }); }
+  fire(u, e, st, d) { const L = MM.hypot(e.x - u.x, e.z - u.z), pj = u.u ? (d.mis ? (estNavire(e) ? d.proj : d.mis < 9 ? 'shell' : 'rocket') : d.sm && (!e.u || UD(e).cls === 'air') ? 'rocket' : d.proj) : ['pebble', 'arrow', 'arrow', 'arrow', 'bullet', 'bullet', 'bullet', 'rocket'][this.players[u.o].era], v = { rock: 8, jav: 11, bomb: 5, bullet: 40, shell: 19, rocket: 14, pebble: 13, torpille: 5.5 }[pj] || 14; this.shots.push({ id: this.nextId++, k: pj, x: u.x, z: u.z, y: u.u ? (d.cls === 'air' ? 3 : pj === 'torpille' || u.pl ? 0 : d.cls === 'cav' || d.cls === 'nav' ? 0.8 : 0.6) : BUILDINGS[u.t].h * 0.85, tx: e.x, tz: e.z, tid: e.id, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(pj === 'bullet' ? 0.06 : pj === 'bomb' ? 0.6 : 0.15, L / v), atk: st.atk, cls: d.cls || 'bld', bonus: d.bonus, splash: d.splash || 0 }); this.ev.push({ k: 'shoot', p: pj, x: u.x, z: u.z, tx: e.x, tz: e.z, y: u.u ? (d.cls === 'air' ? 2.6 : d.cls === 'cav' || d.cls === 'siege' ? 0.65 : 0.58) : BUILDINGS[u.t].h * 0.85, big: d.cls === 'siege' || !!d.eng || (d.cls === 'nav' && pj !== 'arrow'), id: u.id, fl: d.flanc ? 1 : 0 }); }
   strike(u, e, st, d) { // u à portée de e
     this.face(u, e); u.act = 1; if (u.cd > 0) return; u.cd = d.rate; u.swing = this.t; if (u.mun) u.mun--; if (d.sm) u.tir = this.t;
     if (d.proj) this.fire(u, e, st, d); else { this.damage(u, e, st.atk, false, d.cls, d.bonus); this.ev.push({ k: 'hit', x: e.x, z: e.z, b: !e.u }); }
   }
   engage(u, e, st, d) { // poursuit et frappe ; vrai si la cible n'est plus valable
     if (!e || e.hp <= 0 || !d.atk || !this.foe(e.o, u.o) || this.horsAtteinte(u, d, e) || (d.onlyBld && e.u) || (e.u && st.range < 2 && (UD(e).cls === 'air' || (estNavire(e) && !estNavire(u))))) return true;
-    const q = this.dist(u, e); if (q <= st.range + (u.act ? (AMPLE && st.range > 2 ? 0.7 : 0.25) : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
+    const q = this.dist(u, e), R = d.mis && !estNavire(e) ? this.portee(u, st, d) : st.range; if (q <= R + (u.act ? (AMPLE && st.range > 2 ? 0.7 : 0.25) : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
     u.act = 0; u.repath = (u.repath || 0) - TICK;
-    if (!u.path || u.repath <= 0) { u.repath = e.u ? 0.6 : 3; const ok = this.tient(u, e) || this.gotoEnt(u, e, true); if (!ok && q > st.range + 2 && u.path.length === 0) return true; }
+    if (!u.path || u.repath <= 0) { u.repath = e.u ? 0.6 : 3; const ok = this.tient(u, e) || this.gotoEnt(u, e, true); if (!ok && q > R + 2 && u.path.length === 0) return true; }
     if (this.breach(u, st, d)) return false;
     if (this.step(u, st.speed) && (u.fail > 4 || (d.cls !== 'air' && estNavire(u) !== estNavire(e) && (!e.u || UD(e).cls !== 'air') && (estNavire(u) || e.u)))) return true; return false;
   }
@@ -202,22 +202,22 @@ class Sim {
     for (const p of this.players) if (p.ai && p.alive && this.over === null) { p.aiT = (p.aiT ?? 1 + p.i * 0.3) - TICK; if (p.aiT <= 0) { p.aiT = DIFF[this.o.diff].think * 0.5; aiThink(this, p); p.dipT = (p.dipT || 0) - 1; if (p.dipT <= 0) { p.dipT = Math.round(8 / p.aiT); if (!p.garde) dipThink(this, p); } } }
   }
   separate(u) {
-    if (u.sol) return; if (u.act && u.ord.k !== 'atk' && u.ord.k !== 'amove') return; let dx = 0, dz = 0; const mer = estNavire(u), vol = UD(u).cls === 'air', R0 = mer ? (u.ord.k === 'idle' ? 2.6 : 1.7) : ecart(u);
+    if (u.sol || u.gar) return; if (u.act && u.ord.k !== 'atk' && u.ord.k !== 'amove') return; let dx = 0, dz = 0; const mer = estNavire(u), vol = UD(u).cls === 'air', R0 = mer ? (u.ord.k === 'idle' ? 2.6 : 1.7) : ecart(u);
     const g = this.grid, r = Math.max(1.3, R0), sorte = mer ? 1 : vol ? 2 : 0, a0 = Math.floor((u.x - r) / 4), a1 = Math.floor((u.x + r) / 4), b0 = Math.floor((u.z - r) / 4), b1 = Math.floor((u.z + r) / 4);
     for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = g.get(a * 1000 + b); if (!c) continue; for (let q = 0; q < c.length; q++) {
-      if (c.s[q] !== sorte) continue; const e = c[q], R = mer ? R0 : (R0 + c.r[q]) / 2, x = u.x - e.x, z = u.z - e.z; if (x >= R || -x >= R || z >= R || -z >= R || e === u) continue; const d = MM.hypot(x, z); if (d >= R) continue;
+      if (c.s[q] !== sorte) continue; const e = c[q], R = mer ? R0 : (R0 + c.r[q]) / 2, x = u.x - e.x, z = u.z - e.z; if (x >= R || -x >= R || z >= R || -z >= R || e === u || e.gar) continue; const d = MM.hypot(x, z); if (d >= R) continue;
       if (d < 0.01) { const w = (u.id * 2.4) % 6.28; dx += MM.cos(w) * 0.3; dz += MM.sin(w) * 0.3; continue; } const f = (R - d) / R; dx += (x / d) * f; dz += (z / d) * f; } }
     const L = MM.hypot(dx, dz); if (L < 0.04) return; const s = Math.min(L, 1) * (u.mv ? 1.1 : 1.6) * TICK * (u.act ? (AMPLE && UD(u).proj ? 0.7 : 0.35) : 1); this.shift(u, (dx / L) * s, (dz / L) * s);
   }
   tickUnit(u) {
     if (u.hp <= 0) return; u.px = u.x; u.pz = u.z; u.mv = 0; if (u.cd > 0) u.cd -= TICK; if (u.chute) { if (this.t < u.chute) return; u.chute = 0; } // en parachute
-    if (UNITS[u.t].nb) this.tickPont(u); else if (UNITS[u.t].pont && this.tickVol(u)) return; // porte-avions et avions embarqués (moderne.js)
+    if (this.o.v >= V_BASES) { if (this.tickBases(u)) return; } else if (UNITS[u.t].nb) this.tickPont(u); else if (UNITS[u.t].pont && this.tickVol(u)) return; // porte-avions et avions embarqués (moderne.js)
     const d = UD(u), st = this.stats(u), o = u.ord; if (u.t === 'cargo') this.tickCargo(u, st);
     switch (o.k === 'amove' && !d.atk && !d.heal ? 'move' : o.k) {
       case 'idle': {
         u.act = 0; u.scan -= TICK; if (u.scan > 0 || d.cls === 'work' || (!d.atk && !d.heal)) break; u.scan = 0.5;
         if (d.heal) { this.set(u, { k: 'heal', hx: u.x, hz: u.z }); break; }
-        const e = this.findEnemy(u, Math.max(st.range + 1.5, d.los * 0.85), d); if (e && (e.u || d.onlyBld || !this.players[u.o].ai)) this.set(u, { k: 'atk', id: e.id, auto: 1, hx: u.x, hz: u.z }); break;
+        const e = this.findEnemy(u, Math.max(st.range + 1.5, d.los * 0.85, d.mis || 0), d); if (e && (e.u || d.onlyBld || !this.players[u.o].ai)) this.set(u, { k: 'atk', id: e.id, auto: 1, hx: u.x, hz: u.z }); break;
       }
       case 'move': { u.act = 0; if (!u.path) { this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0); if (u.path.ok) { if (u.path.length) u.path[u.path.length - 1] = [o.x, o.z]; else u.path.push([o.x, o.z]); } } if (this.step(u, st.speed)) { if (o.a !== undefined) u.dir = o.a; this.done(u); } break; }
       case 'amove': {
@@ -238,6 +238,7 @@ class Sim {
       case 'embarque': this.embarque(u, o, st); break;
       case 'debarque': this.debarque(u, o, st); break;
       case 'pose': this.sePoser(u, o, st); break;
+      case 'apponte': if (this.o.v >= V_BASES) this.apponter(u, o, st); break;
       case 'depose': this.deposer(u, o, st); break;
       case 'farm': this.farm(u, o, st); break;
       case 'build': this.build(u, o, st); break;
@@ -285,14 +286,14 @@ class Sim {
     if (o.back) return this.set(u, o.back); this.done(u);
   }
   tickBuilding(b) {
-    if (b.p < 1) return; const D = BUILDINGS[b.t], p = this.players[b.o];
-    if (D.atk) { b.cd -= TICK; if (b.cd <= 0) { const st = this.stats(b); b.cd = 0.4; let best = null, bd = st.range + b.s / 2; this.near(b.x, b.z, bd, (e) => { if (!this.foe(e.o, b.o) || e.hp <= 0 || this.cachee(e, b.o)) return; const q = MM.hypot(e.x - b.x, e.z - b.z); if (q < bd) { bd = q; best = e; } }); if (best) { b.cd = D.rate; this.fire(b, best, st, D); } } }
+    if (b.p < 1) return; const D = BUILDINGS[b.t], p = this.players[b.o]; if (this.o.v >= V_BASES && b.t === 'aerodrome' && !b.dot) this.dotation(b);
+    if (D.atk) { b.cd -= TICK; if (b.cd <= 0) { const st = this.stats(b); b.cd = 0.4; let best = null, bd = st.range + b.s / 2; this.near(b.x, b.z, bd, (e) => { if (!this.foe(e.o, b.o) || e.hp <= 0 || this.cachee(e, b.o) || this.abrite(e)) return; const q = MM.hypot(e.x - b.x, e.z - b.z); if (q < bd) { bd = q; best = e; } }); if (best) { b.cd = D.rate; this.fire(b, best, st, D); } } }
     if (b.t === 'grandcairn' && p.alive) { p.wonder = (p.wonder || 0) + TICK; }
     const q = b.q[0]; if (!q) return;
     if (q.k === 'u') { const need = UNITS[q.id].pop || 1; if (p.pop + need > Math.min(p.cap, this.popMax())) { b.block = 1; if (q.t < q.T) q.t = Math.min(q.T, q.t + TICK); return; } b.block = 0; }
     q.t += TICK * (p.mods.eco > 1 ? 1.1 : 1) * (q.k === 'u' ? p.mods.train : 1) * (this.sansCourant(p) ? 0.5 : 1); if (q.t < q.T) return; b.q.shift();
     if (q.k === 'u') {
-      const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9), u = this.addUnit(q.id, b.o, s[0], s[1]); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id });
+      const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9), u = this.addUnit(q.id, b.o, s[0], s[1]); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id }); if (this.o.v >= V_BASES && b.t === 'aerodrome') this.garer(u, b);
       if (mer) this.lance(b, u); else if (UD(u).coupe) { const q = this.world.res[b.rr], r = q && q.kind === 'tree' ? q : this.findRes('tree', b.rx ?? b.x, b.rz ?? b.z, 26, u); if (r) this.set(u, { k: 'gather', id: r.id, kind: 'tree' }); else if (b.rx !== undefined) this.set(u, { k: 'move', x: b.rx, z: b.rz }); } else if (b.rr && u.t === 'colon') { const r = this.world.res[b.rr]; if (r) this.set(u, { k: 'gather', id: r.id, kind: r.kind }); } else if (b.rf && u.t === 'colon' && this.blds.get(b.rf)) this.set(u, { k: 'farm', id: b.rf }); else if (b.rx !== undefined) this.set(u, { k: u.t === 'colon' ? 'move' : 'amove', x: b.rx, z: b.rz });
     } else if (q.k === 'tech') { p.tech[q.id] = 2; this.applyFx(p, TECHS[q.id].fx); this.ev.push({ k: 'tech', o: b.o, id: q.id }); }
     else { this.promote(p, q.id); this.don(p); p.aging = 0; this.ev.push({ k: 'era', o: b.o, e: q.id, x: b.x, z: b.z }); }

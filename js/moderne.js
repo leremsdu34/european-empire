@@ -29,7 +29,8 @@ Object.assign(Sim.prototype, {
     for (const u of this.units.values()) if (UNITS[u.t].ciel) u.rd = R.some((r) => (r.o === u.o || this.rel[r.o][u.o] === 2) && MM.hypot(r.x - u.x, r.z - u.z) <= UNITS[r.t].radar) ? 1 : 0;
   },
   /* cible impossible : sous-marin non repéré, avion hors d'atteinte des canons, troupes à terre pour une torpille */
-  horsAtteinte(u, d, e) { if (d.ciel) return !e.u || UD(e).cls !== 'air'; if (!e.u) return false; if (d.sol && UD(e).cls === 'air') return true; if (this.cachee(e, u.o)) return true; if (d.sm && !estNavire(e)) return !(this.o.v >= 18 && UD(e).cls === 'air'); return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
+  portee(u, st, d) { return d.mis ? d.mis + st.range - d.range : st.range; }, // un sous-marin tire plus loin vers la terre que contre les navires (v >= 22)
+  horsAtteinte(u, d, e) { if (e.gar && this.abrite(e)) return true; if (d.ciel) return !e.u || UD(e).cls !== 'air'; if (!e.u) return false; if (d.sol && UD(e).cls === 'air') return true; if (this.cachee(e, u.o)) return true; if (d.mis) return UD(e).cls === 'air'; if (d.sm && !estNavire(e)) return !(this.o.v >= 18 && UD(e).cls === 'air'); return !!UNITS[e.t].avion && !!SOL_SEUL[d.proj]; },
   /* ---------- transport de troupes dans les airs et sur terre ---------- */
   monteur(u, v) { // u peut-il monter dans v ?
     if (!u || !v || u === v || u.o !== v.o || !placesDe(v) || UD(u).cls === 'air' || UD(u).cls === 'nav' || (u.cg && u.cg.length)) return false; if (v.t !== 'blinde') return true;
@@ -46,7 +47,7 @@ Object.assign(Sim.prototype, {
     const w = this.world, i0 = Math.floor(x), j0 = Math.floor(z), h = w.height(x, z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (i * i + j * j > 6) continue; const k = (j0 + j) * w.n + i0 + i; if (!w.inside(i0 + i, j0 + j) || !w.pass(k, o, this.own) || w.occ[k] || Math.abs(w.height(i0 + i + 0.5, j0 + j + 0.5) - h) > 0.55) return false; } return true;
   },
   atterrir(v, T) {
-    const w = this.world, n = T.length, cx = T.reduce((a, u) => a + u.x, 0) / n, cz = T.reduce((a, u) => a + u.z, 0) / n, d = MM.hypot(v.x - cx, v.z - cz) || 1; if (v.sol && d < 16) { this.give(v, { k: 'idle' }); return [v.x, v.z]; }
+    const w = this.world, n = T.length, cx = T.reduce((a, u) => a + u.x, 0) / n, cz = T.reduce((a, u) => a + u.z, 0) / n, d = MM.hypot(v.x - cx, v.z - cz) || 1; if (v.sol && !v.gar && d < 16) { this.give(v, { k: 'idle' }); return [v.x, v.z]; }
     const zone = w.zoneAt(T[0].x, T[0].z), Z = w.zones(), k = Math.min(1, 4 / d), s = w.proche(cx + (v.x - cx) * k, cz + (v.z - cz) * k, 22, (m) => Z[m] === zone && this.degage((m % w.n) + 0.5, Math.floor(m / w.n) + 0.5, v.o)) || w.versTerre(v.x, v.z, zone, 24); if (!s) return null;
     const o = { k: 'pose', x: s[0], z: s[1] }, q = MM.hypot(s[0] - v.x, s[1] - v.z); if (q < 9) { const a = q > 1 ? MM.atan2(v.x - s[0], v.z - s[1]) : v.dir + Math.PI; o.ax = clamp(s[0] + MM.sin(a) * 11, 2, this.n - 2); o.az = clamp(s[1] + MM.cos(a) * 11, 2, this.n - 2); } this.give(v, o); return s;
   },

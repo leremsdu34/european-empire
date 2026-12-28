@@ -3,6 +3,7 @@
    Un ordre reçu n'est pas fiable : chacun vérifie que l'objet appartient bien à celui qui ordonne. */
 'use strict';
 const nombre = (v) => typeof v === 'number' && isFinite(v);
+const DEPART = { move: 1, amove: 1, atk: 1 };
 const BUTS = { move: 1, amove: 1, gather: 1, build: 1, drop: 1, atk: 1, embarque: 1, negoce: 1, depose: 1 };
 const ORDRES = {
   /* unités */
@@ -17,7 +18,11 @@ const ORDRES = {
   plonger(S, o, ids, oui) { if (S.o.v >= 18) miens(S, o, ids).forEach((u) => S.plonge(u, !!oui)); },
   deployer(S, o, ids) { if (S.o.v >= V_CAMP) miens(S, o, ids).forEach((u) => S.deploie(u)); },
   replier(S, o, ids, oui) { if (S.o.v >= V_CAMP && Array.isArray(ids)) ids.map((i) => mien(S, o, i)).filter(Boolean).forEach((b) => S.replie(b, !!oui)); },
-  rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.rappel(v); }); },
+  rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb || S.capPont(v)) S.rappel(v); }); },
+  /* bases aériennes (bases.js) : envoyer des appareils du bord, en fabriquer un, faire rentrer des appareils dans un aérodrome ou sur un navire */
+  lancer(S, o, id, ids, ord) { const v = S.units.get(id); if (!v || v.o !== o || !S.capPont(v) || !Array.isArray(ids) || !ord || !DEPART[ord.k]) return 0; if (ord.k === 'atk') { const e = S.get(ord.id); return e && S.foe(e.o, o) ? S.lancer(v, ids.slice(0, 20), { k: 'atk', id: e.id }) : 0; } if (!nombre(ord.x) || !nombre(ord.z)) return 0; return S.lancer(v, ids.slice(0, 20), { k: ord.k, x: clamp(ord.x, 1, S.n - 1), z: clamp(ord.z, 1, S.n - 1) }); },
+  fabriquer(S, o, id, t) { const v = S.units.get(id); return v && v.o === o ? S.fabriquer(v, t) : 'no'; },
+  ranger(S, o, ids, id) { const e = S.get(id); return e && e.o === o && estBase(S, e) ? S.ranger(miens(S, o, ids), e) : 0; },
   cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */
   batir(S, o, t, cells, who, file) { // renvoie le nombre de chantiers ouverts
@@ -27,7 +32,7 @@ const ORDRES = {
   former(S, o, id, t) { const b = mien(S, o, id); return b && formable(S.o, t, b.t) ? S.train(b, t) : 'no'; },
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
   epoque(S, o, id) { const b = mien(S, o, id); return b && b.t === 'halle' ? S.advance(b) : 'no'; },
-  annuler(S, o, id, i) { const b = mien(S, o, id); if (b && Number.isInteger(i)) S.cancel(b, i); },
+  annuler(S, o, id, i) { const b = mien(S, o, id), v = S.units.get(id); if (v && v.o === o && v.fq && v.fq[i]) { S.pay(S.players[o], v.fq[i].c, -1); S.solde(S.players[o]); v.fq.splice(i, 1); return; } if (b && Number.isInteger(i)) S.cancel(b, i); },
   echanger(S, o, r, achat) { return ['food', 'wood', 'stone'].includes(r) || (S.cles && CLES.includes(r) && cleUtile(S.players[o], r)) ? S.trade(o, r, !!achat) : 'no'; },
   raser(S, o, id) { const e = S.get(id); if (e && e.o === o) S.demolish(id); },
   rallier(S, o, ids, x, z, res, champ) { if (!Array.isArray(ids) || !nombre(x) || !nombre(z)) return; for (const i of ids) { const b = mien(S, o, i); if (b) { b.rx = clamp(x, 0.5, S.n - 0.5); b.rz = clamp(z, 0.5, S.n - 0.5); b.rr = S.world.res[res] ? res : 0; b.rf = S.blds.get(champ)?.o === o ? champ : 0; } } },

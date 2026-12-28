@@ -2,13 +2,13 @@
    Affichage seulement : rien ici ne change la partie. */
 'use strict';
 const ZONE = { // couleur, voile intérieur, largeur du trait
-  air: [0x2fb4ff, 0.16, 0.26], radar: [0xe4ff3a, 0, 0.14], sol: [0xffa02a, 0.13, 0.24], pont: [0xdfe6ff, 0.03, 0.4], base: [0x2fb4ff, 0, 0.1], ennemi: [0xff2f1c, 0.16, 0.26],
+  air: [0x2fb4ff, 0.16, 0.26], radar: [0xe4ff3a, 0, 0.14], sol: [0xffa02a, 0.13, 0.24], torp: [0x3df0c8, 0.07, 0.2], pont: [0xdfe6ff, 0.03, 0.4], base: [0x2fb4ff, 0, 0.1], ennemi: [0xff2f1c, 0.16, 0.26],
 };
 const tireLoin = (d) => d.sol || (d.proj && d.atk && !d.sm && ((d.cls === 'siege' && d.range >= 7) || (d.cls === 'nav' && d.range >= 9)));
 function portees(S, e) { // [genre, rayon] de chaque zone d'une unité ou d'un bâtiment
   if (!e.u) { const d = BUILDINGS[e.t]; return d.atk && e.p >= 1 ? [['sol', S.stats(e).range + e.s / 2]] : []; }
   const d = UD(e); if (d.ciel) { const r = S.stats(e).range; return e.rd ? [['air', r], ['base', d.range]] : [['air', r]]; }
-  if (d.radar) return [['radar', d.radar]]; if (d.nb) return [['pont', S.rayonPont()]]; return tireLoin(d) ? [['sol', S.stats(e).range]] : [];
+  if (d.mis) { const s = S.stats(e); return [['sol', S.portee(e, s, d)], ['torp', s.range]]; } if (d.radar) return [['radar', d.radar]]; if (d.nb) return [['pont', S.rayonPont()]]; return tireLoin(d) ? [['sol', S.stats(e).range]] : [];
 }
 /* ce qu'il faut montrer pour la sélection : ses zones ; tout le réseau antiaérien si elle en fait partie ; les missiles ennemis repérés si elle vole ou lance des avions */
 function couvertures(S, sel) {
@@ -18,7 +18,7 @@ function couvertures(S, sel) {
   if (reseau || vole) for (const u of S.units.values()) { const d = UNITS[u.t]; if (ids.has(u.id)) continue; if (reseau && (d.ciel || d.radar) && ami(u)) met(u, 0.45); else if (vole && d.ciel && S.foe(u.o, H) && S.sees(u.x, u.z)) met(u, 1); }
   return L.sort((a, b) => b.f - a.f).slice(0, 24);
 }
-const texteZone = (S, e) => { if (!e.u) return ''; const d = UD(e), n = (v) => String(Math.round(v * 10) / 10).replace('.', ','); if (d.ciel) return ', couvre ' + n(S.stats(e).range) + ' cases' + (e.rd ? ' grâce au radar (' + n(d.range) + ' sans)' : ' (' + n(d.range * 1.25) + ' près d’un radar)'); if (d.radar) return ', guide les missiles à ' + d.radar + ' cases'; if (d.nb) return ', rayon des avions : ' + S.rayonPont() + ' cases'; return tireLoin(d) ? ', portée ' + n(S.stats(e).range) + ' cases' : ''; };
+const texteZone = (S, e) => { if (!e.u) return ''; const d = UD(e), n = (v) => String(Math.round(v * 10) / 10).replace('.', ','); if (d.ciel) return ', couvre ' + n(S.stats(e).range) + ' cases' + (e.rd ? ' grâce au radar (' + n(d.range) + ' sans)' : ' (' + n(d.range * 1.25) + ' près d’un radar)'); if (d.radar) return ', guide les missiles à ' + d.radar + ' cases'; if (d.mis) { const s = S.stats(e); return ', ' + (d.mis < 9 ? 'canon' : 'missiles') + ' vers la terre : ' + n(S.portee(e, s, d)) + ' cases, torpilles : ' + n(s.range) + ' cases'; } if (d.nb) return ', rayon des avions : ' + S.rayonPont() + ' cases'; return tireLoin(d) ? ', portée ' + n(S.stats(e).range) + ' cases' : ''; };
 
 Renderer.prototype.zonesTir = function (sel) { // un anneau et un voile léger qui épousent le relief
   const S = this.S, W = S.world, N = 96, P = this.zt && this.zt.sc === this.scene ? this.zt : (this.zt = { sc: this.scene, m: [] }), L = couvertures(S, sel);
@@ -42,7 +42,7 @@ const _fanion = {}; function fanionBord(n, o) {
   const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return (_fanion[k] = new T3.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
 }
 Renderer.prototype.aBord = function () {
-  const S = this.S, P = this.fb && this.fb.sc === this.scene ? this.fb : (this.fb = { sc: this.scene, m: [] }); let i = 0; const k = clamp(this.view.d / 16, 0.62, 3.2) * 1.05;
+  const S = this.S, P = this.fb && this.fb.sc === this.scene ? this.fb : (this.fb = { sc: this.scene, m: [] }); let i = 0; const k = clamp(this.view.d / 16, 0.62, 3.2) * 0.58;
   for (const u of S.units.values()) { if (!u.cg || !u.cg.length || !this.shown.has(u.id) || (u.o !== S.human && S.rel[u.o]?.[S.human] !== 2)) continue; let m = P.m[i++]; if (!m) { m = new T3.Sprite(fanionBord(1, u.o)); m.center.set(0.5, 0.12); m.renderOrder = 5; this.scene.add(m); P.m.push(m); } const D = UD(u); m.visible = true; m.material = fanionBord(u.cg.length, u.o); m.scale.set(k, k, 1); m.position.set(u.rx_, (D.cls === 'nav' ? hnav(u)[0] : D.cls === 'air' ? (u.ry_ || 2.7) + 0.95 : Math.max(0, S.world.height(u.rx_, u.rz_)) + 1.35), u.rz_); }
   for (; i < P.m.length; i++) P.m[i].visible = false;
 };

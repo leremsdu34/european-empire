@@ -250,13 +250,21 @@ const ARSENAL = {
 /* Portées (parties v >= 12) : chaque arme tire à une distance qui lui ressemble, pour que les lignes ne se collent pas. Les arcs gagnent un peu, le fusil, le char et le canon beaucoup.
    regime() est appelé par la partie en cours, à sa création et à chaque pas : une ancienne partie garde ses anciennes portées. */
 const ALLONGE = [1.2, 1.2, 1.2, 1.2, 1.3, 1.4, 1.5, 1.6];
-let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
-const regime = (o) => { const a = o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2); } };
+const V_BASES = 22; // première option de partie des bases aériennes : tarmac, ponts d'envol, missiles du sous-marin (bases.js)
+let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
+const regime = (o) => { const a = o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2); } };
 /* unité que ce bâtiment sait former dans cette partie : v, première option de partie qui la connaît ; aussi, autres unités formées par le bâtiment */
 const formable = (o, t, b) => !!UNITS[t] && (UNITS[t].from === b || !!(BUILDINGS[b].aussi && BUILDINGS[b].aussi.includes(t))) && !(UNITS[t].v > (o.v || 0));
 const V18 = { // ce que les parties v >= 18 changent aux unités contemporaines ; clé : type, puis peuple s'il est seul concerné
   sousmarin: { desc: 'Touche « Plonger » : sous l’eau, seuls d’autres sous-marins peuvent le repérer, même quand il tire. Torpilles contre les navires, missiles contre les avions et les côtes.' },
   transport_france: { places: 30, desc: 'Grand porte-hélicoptères : emmène 30 places de troupes, blindés compris. Choisis des troupes et touche le navire, puis touche la rive où débarquer.' },
+};
+const V19 = { // idem pour les parties v >= 22 ; mis : portée des missiles vers la terre, helo : places d'hélicoptères sur le pont
+  sousmarin: { mis: 15, bonus: { nav: 1.5, bld: 1.1 }, desc: 'Torpilles contre les navires, missiles à longue portée vers la terre. Rien contre les avions. En plongée, seuls d’autres sous-marins le repèrent, même quand il tire.' },
+  sousmarin_autriche: { mis: 7.5, desc: 'L’Autriche d’aujourd’hui n’a pas de sous-marin : voici le U-14 du commandant von Trapp (1915-1918). Torpilles contre les navires, canon de pont vers la terre, rien contre les avions.' },
+  porteavions: { desc: 'Livré avec 4 avions de chasse. Touche la terre ou un ennemi pour les envoyer, la mer pour déplacer le navire. Il fabrique avions et hélicoptères, en transporte 8 et répare ceux qui rentrent.' },
+  avionpont: { cost: { gold: 150 }, time: 28 },
+  transport_france: { helo: 6, m: 'mistral', desc: 'Porte-hélicoptères : fabrique, transporte et répare 6 hélicoptères, et emmène 30 places de troupes, blindés compris.' },
 };
 function allonge(d, era) { // d : définition toute neuve d'une unité
   if (!d.proj || d.range < 2.5) return; const k = d.cls === 'air' || d.cls === 'nav' ? 1.25 : d.cls === 'siege' ? Math.min(1.4, ALLONGE[era]) : ALLONGE[era];
@@ -270,7 +278,7 @@ function UF(t, era, f) { // définition complète d'une unité à une époque, p
   const R7 = Math.max(era, base) > 6 && ((ARSENAL[f] || {})[t] || ARSENAL._[t]);
   if (b.cls === 'nav' && !b.sm && !b.nb) { const e0 = Math.max(era, base); d.m = 'nv|' + t + '|' + e0 + '|' + f; const N = NAVIRES[f] || {}, G = NAVIRES._[t]; for (let e = 0; e <= e0; e++) for (const T of [G[e], N[t] && N[t][e]]) if (T) { d.name = Array.isArray(T) ? T[0] : T; } const T = N[t]; if (T) for (const e in T) if (+e <= e0 && Array.isArray(T[e]) && +e === Math.max(...Object.keys(T).filter((q) => +q <= e0).map(Number))) Object.assign(d, T[e][1]); }
   if (R7) { d.name = R7[0]; d.m = R7[1]; Object.assign(d, R7[2]); }
-  const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; if (GRAND && Math.max(era, base) > 6) Object.assign(d, t === 'sousmarin' && f === 'autriche' ? { desc: b.desc && d.desc + ' ' + V18[t].desc } : V18[t], V18[t + '_' + f]); if (AMPLE) allonge(d, Math.max(era, base)); return (_uf[k] = d);
+  const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; if (GRAND && Math.max(era, base) > 6) Object.assign(d, t === 'sousmarin' && f === 'autriche' ? { desc: b.desc && d.desc + ' ' + V18[t].desc } : V18[t], V18[t + '_' + f]); if (REGIME > 3 && Math.max(era, base) > 6) { const { sousmarin_autriche } = V19; Object.assign(d, V19[t], t === 'sousmarin' && f === 'autriche' ? sousmarin_autriche : V19[t + '_' + f]); if (d.bonus && V19[t] && V19[t].bonus) d.bonus = { ...d.bonus }; } if (AMPLE) allonge(d, Math.max(era, base)); return (_uf[k] = d);
 }
 const PEUPLES = Object.keys(FACTIONS).filter((f) => !FACTIONS[f].vieux);
 // UD : même réponse que UF, sans refabriquer la clé : appelé des milliers de fois par pas
