@@ -15,6 +15,8 @@ const ORDRES = {
   /* porte-avions : envoyer les avions vers un ennemi ou un lieu, les rappeler */
   envoler(S, o, ids, x, z, id) { if (!nombre(x) || !nombre(z)) return; const e = id && S.get(id), ms = e && S.foe(e.o, o) ? { k: 'atk', id: e.id } : { k: 'zone', x: clamp(x, 1, S.n - 1), z: clamp(z, 1, S.n - 1) }; miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.mission(v, { ...ms }); }); },
   plonger(S, o, ids, oui) { if (S.o.v >= 18) miens(S, o, ids).forEach((u) => S.plonge(u, !!oui)); },
+  deployer(S, o, ids) { if (S.o.v >= V_CAMP) miens(S, o, ids).forEach((u) => S.deploie(u)); },
+  replier(S, o, ids, oui) { if (S.o.v >= V_CAMP && Array.isArray(ids)) ids.map((i) => mien(S, o, i)).filter(Boolean).forEach((b) => S.replie(b, !!oui)); },
   rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.rappel(v); }); },
   cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */
@@ -22,7 +24,7 @@ const ORDRES = {
     if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
     for (const c of cells.slice(0, 40)) { if (!Array.isArray(c) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) continue; const b = S.place(o, t, c[0], c[1], null); if (b && b.id) { if (q.length) S.order(q, { k: 'build', id: b.id }, n > 0 || !!file); n++; } else if (b === 'res') break; } return n;
   },
-  former(S, o, id, t) { const b = mien(S, o, id); return b && UNITS[t] && UNITS[t].from === b.t ? S.train(b, t) : 'no'; },
+  former(S, o, id, t) { const b = mien(S, o, id); return b && formable(S.o, t, b.t) ? S.train(b, t) : 'no'; },
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
   epoque(S, o, id) { const b = mien(S, o, id); return b && b.t === 'halle' ? S.advance(b) : 'no'; },
   annuler(S, o, id, i) { const b = mien(S, o, id); if (b && Number.isInteger(i)) S.cancel(b, i); },

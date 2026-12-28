@@ -250,8 +250,10 @@ const ARSENAL = {
 /* Portées (parties v >= 12) : chaque arme tire à une distance qui lui ressemble, pour que les lignes ne se collent pas. Les arcs gagnent un peu, le fusil, le char et le canon beaucoup.
    regime() est appelé par la partie en cours, à sa création et à chaque pas : une ancienne partie garde ses anciennes portées. */
 const ALLONGE = [1.2, 1.2, 1.2, 1.2, 1.3, 1.4, 1.5, 1.6];
-let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}]];
-const regime = (o) => { const a = o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; } };
+let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
+const regime = (o) => { const a = o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2); } };
+/* unité que ce bâtiment sait former dans cette partie : v, première option de partie qui la connaît ; aussi, autres unités formées par le bâtiment */
+const formable = (o, t, b) => !!UNITS[t] && (UNITS[t].from === b || !!(BUILDINGS[b].aussi && BUILDINGS[b].aussi.includes(t))) && !(UNITS[t].v > (o.v || 0));
 const V18 = { // ce que les parties v >= 18 changent aux unités contemporaines ; clé : type, puis peuple s'il est seul concerné
   sousmarin: { desc: 'Touche « Plonger » : sous l’eau, seuls d’autres sous-marins peuvent le repérer, même quand il tire. Torpilles contre les navires, missiles contre les avions et les côtes.' },
   transport_france: { places: 30, desc: 'Grand porte-hélicoptères : emmène 30 places de troupes, blindés compris. Choisis des troupes et touche le navire, puis touche la rive où débarquer.' },
@@ -262,9 +264,9 @@ function allonge(d, era) { // d : définition toute neuve d'une unité
 }
 const puis = (b, n) => { let r = 1; for (let i = 0; i < n; i++) r *= b; return r; }; // puissance entière, au même résultat sur tous les appareils
 function UF(t, era, f) { // définition complète d'une unité à une époque, pour une civilisation
-  const k = t + era + (t === 'garde' || UNITS[t].cls === 'nav' || Math.max(era, UNITS[t].era) > 6 ? f : ''); if (_uf[k]) return _uf[k]; const b = UNITS[t], d = { ...b, bonus: { ...b.bonus } }, base = b.era;
+  const k = t + era + (t === 'garde' || UNITS[t].pays || UNITS[t].cls === 'nav' || Math.max(era, UNITS[t].era) > 6 ? f : ''); if (_uf[k]) return _uf[k]; const b = UNITS[t], d = { ...b, bonus: { ...b.bonus } }, base = b.era;
   if (t === 'garde') { const F = FACTIONS[f].garde; for (const e in F) if (+e <= Math.max(era, 2)) { d.name = F[e][0]; d.m = F[e][1]; Object.assign(d, F[e][2]); } if (d.cls === 'cav' && !d.bonus.arch) d.bonus = { arch: 1.5, siege: 1.8 }; }
-  else { const F = FORMS[t]; for (const e in F) if (+e <= era || +e === base) Object.assign(d, F[e]); }
+  else { const F = FORMS[t]; for (const e in F) if (+e <= era || +e === base) Object.assign(d, F[e]); const N = b.pays && b.pays[f]; if (N) for (const e in N) if (+e <= Math.max(era, base)) d.name = N[e]; }
   const R7 = Math.max(era, base) > 6 && ((ARSENAL[f] || {})[t] || ARSENAL._[t]);
   if (b.cls === 'nav' && !b.sm && !b.nb) { const e0 = Math.max(era, base); d.m = 'nv|' + t + '|' + e0 + '|' + f; const N = NAVIRES[f] || {}, G = NAVIRES._[t]; for (let e = 0; e <= e0; e++) for (const T of [G[e], N[t] && N[t][e]]) if (T) { d.name = Array.isArray(T) ? T[0] : T; } const T = N[t]; if (T) for (const e in T) if (+e <= e0 && Array.isArray(T[e]) && +e === Math.max(...Object.keys(T).filter((q) => +q <= e0).map(Number))) Object.assign(d, T[e][1]); }
   if (R7) { d.name = R7[0]; d.m = R7[1]; Object.assign(d, R7[2]); }
