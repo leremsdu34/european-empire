@@ -9,7 +9,7 @@ const G = {
   store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('valombre-' + k)); if (v === null) localStorage.removeItem('valombre-' + k); else localStorage.setItem('valombre-' + k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { return null; } },
   fait(nom, ...a) { if (this.net) return this.net.ordre(nom, a); return ORDRES[nom](this.S, this.S.human, ...a); }, // toute action du joueur ; en ligne, l'ordre part et ne rend rien
   setOpt(k, v) { this.opt[k] = v; this.store('opt', this.opt); if (k === 'gfx') this.gfx(); },
-  gfx() { const R = this.R, q = this.opt.gfx === 'haut' ? 0 : this.opt.gfx === 'bas' ? 3 : this.autoQ || 0; R.scale = [1, 0.8, 0.7, 0.6][q]; const sh = q < 3; if (R.r.shadowMap.enabled !== sh) { R.r.shadowMap.enabled = sh; if (R.scene) R.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); R.mat.needsUpdate = R.umat.needsUpdate = true; } this.q = q; R.herbes = undefined; R.fin = q < 2; R.resize(); },
+  gfx() { const R = this.R, q = this.opt.gfx === 'haut' ? 0 : this.opt.gfx === 'bas' ? 3 : this.autoQ || 0; R.scale = [1, 0.8, 0.7, 0.6][q]; R.points = this.opt.gfx === 'haut' ? 5.5e6 : 2.6e6; R.ombres = q > 1 ? 3 : 2; const sh = q < 3; if (R.r.shadowMap.enabled !== sh) { R.r.shadowMap.enabled = sh; if (R.scene) R.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); R.mat.needsUpdate = R.umat.needsUpdate = true; } this.q = q; R.herbes = undefined; R.fin = q < 2; R.resize(); },
   save() { if (this.net || this.state !== 'play' || !this.S || this.S.over !== null) return; const d = this.S.save(); d.cam = { ...this.R.view }; d.quest = UI.quest; d.grp = UI.grp; this.store('save', d); return d; },
   clear() { this.store('save', null); },
   look(x, z) { this.R.view.x = x; this.R.view.z = z; this.vel = null; },
@@ -99,7 +99,11 @@ const G = {
   loop(now) {
     requestAnimationFrame((t) => this.loop(t)); const raw = (now - (this.last || now)) / 1000; this.last = now; const dt = Math.min(raw, 0.1); if (!this.S || this.state === 'load') return; this.frame(dt); this.perf(raw);
   },
-  perf(raw) { if (this.opt.gfx !== 'auto' || raw > 0.4 || document.hidden) return; this.pf = (this.pf || 0) + 1; this.ps = (this.ps || 0) + raw; if (this.pf >= 50) { const m = this.ps / this.pf; this.pf = this.ps = 0; this.slow = m > 0.034 ? (this.slow || 0) + 1 : 0; if (this.slow >= 2 && (this.autoQ || 0) < 3) { this.autoQ = (this.autoQ || 0) + 1; this.slow = 0; this.gfx(); } } },
+  perf(raw) { // réglage « Auto » : sous 46 images par seconde, on allège l'image d'un cran ; si le cran n'apporte rien, on le rend
+    if (this.opt.gfx !== 'auto' || raw > 0.4 || document.hidden || this.state === 'load') return; this.pf = (this.pf || 0) + 1; this.ps = (this.ps || 0) + raw; if (this.pf < 50) return;
+    const m = this.ps / this.pf, q = this.autoQ || 0; this.pf = this.ps = 0; if (this.essai) { const a = this.essai; this.essai = 0; if (this.saute) { this.saute = 0; this.essai = a; return; } if (m > a * 0.93 && m < 0.034) { this.autoQ = q - 1; this.fixe = 1; this.gfx(); return; } }
+    this.slow = m > (this.fixe || q > 1 ? 0.034 : 0.0217) ? (this.slow || 0) + 1 : 0; if (this.slow >= 2 && q < 3) { this.autoQ = q + 1; this.slow = 0; this.essai = m; this.saute = 1; this.gfx(); }
+  },
   frame(dt) {
     const N = this.net; if (N) { N.avance(dt); LIGNE.bandeau(); if (N.double) return LIGNE.ailleurs(); } // en ligne, ni menu ni dialogue n'arrête la partie
     const S = this.S, R = this.R; if (!$('talk').hidden) { if (N) this.drain(); if ($('talk').hidden) return; const t = UI.talkTick(dt); R.leaderFrame(dt, t); Snd.monde(null, null, dt); Snd.tune(S.players[UI.tk.i].f, false, S.players[UI.tk.i].era); return; }
