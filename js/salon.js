@@ -102,7 +102,7 @@ const LIGNE = {
   reseau(go) {
     const nom = (i) => (go.j[i] ? go.j[i].nom : ''), N = new Reseau(this.canal, this.moi, go, {
       absent: (i) => i !== N.slot && UI.toast(nom(i) + ' ne répond plus. L’ordinateur garde son peuple', 'bad'), sorti: (i) => i !== N.slot && UI.toast(nom(i) + ' a quitté la partie. L’ordinateur garde son peuple', 'bad'), revenu: (i) => UI.toast(i === N.slot ? 'Te revoilà aux commandes de ton peuple' : nom(i) + ' est de retour', 'good'),
-      pause: (i, o) => UI.toast(i >= 0 ? nom(i) + ' met la partie en pause' : nom(o) + ' relance la partie', ''), mot: (t, o) => { const m = motPropre(t); if (!m) return; this.mots.push([o, m]); if (this.mots.length > 40) this.mots.shift(); if (o !== N.slot) { Snd.play('tech'); UI.toast(nom(o) + ' : ' + m, 'good', null, () => UI.ecrire()); } if (this.fil) this.fil(); }, photo: () => this.photo(N),
+      pause: (i, o) => UI.toast(i >= 0 ? nom(i) + ' met la partie en pause' : nom(o) + ' relance la partie', ''), mot: (t, o) => { const m = motPropre(t); if (!m) return; this.mots.push([o, m]); if (this.mots.length > 40) this.mots.shift(); if (o !== N.slot) { Snd.play('parchemin'); UI.toast(nom(o) + ' : ' + m, 'good', null, () => UI.ecrire()); } if (this.fil) this.fil(); }, photo: () => this.photo(N),
     }); return N;
   },
   photo(N) { // la partie vient d'être remise à niveau : on garde la vue et la carte déjà explorée

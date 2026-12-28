@@ -8,11 +8,11 @@ const nb = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, '\u202f'), o
 const UI = {
   sel: new Set(), mode: null, box: false, assault: true, tab: 0, quest: 0, seenQ: true, sig: '', acts: [],
   get S() { return G.S; }, get me() { return G.S.players[G.S.human]; },
-  ord(ids, o) { return G.fait('aller', ids, o, this.file); }, // file : ordre ajouté à la suite des autres (touche Maj)
+  ord(ids, o) { if (Snd.ctx) Snd.troupe = { ids, k: o.k, t: Snd.ctx.currentTime }; return G.fait('aller', ids, o, this.file); }, // file : ordre ajouté à la suite des autres (touche Maj)
   ents() { const a = []; for (const i of this.sel) { const e = this.S.get(i); if (e && e.hp > 0) a.push(e); else this.sel.delete(i); } return a; },
   tente(c, ...a) { if (!this.S.can(this.me, c)) return 'res'; const r = G.fait(...a); return r === undefined ? 'ok' : r; }, // en ligne, l'ordre part et s'exécute un peu plus tard
   mine() { return this.ents().filter((e) => e.u && e.o === this.S.human); },
-  setSel(ids) { this.sel = new Set(ids); this.tabset = 0; this.sig = ''; this.finPose(); this.panel(); if (ids.length) Snd.play('tap'); },
+  setSel(ids) { this.sel = new Set(ids); this.tabset = 0; this.sig = ''; this.finPose(); this.panel(); if (ids.length) Snd.choix(this.ents()); },
   toast(t, k = '', at, fn) { const lv = G.opt.notif || 'tout'; if (k !== 'non' && (lv === 'rien' || (lv === 'import' && !k))) return; const d = document.createElement('button'); d.className = 'to ' + k; d.textContent = t; const old = [...$('toasts').children].find((e) => e.textContent === t); if (old) old.remove(); d.onclick = () => { if (at) G.look(at.x, at.z); d.remove(); if (fn) fn(); }; $('toasts').append(d); while ($('toasts').children.length > (this.sel.size && innerHeight < 430 ? 2 : 3)) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), fn ? 9000 : 3800); },
   lack(c) { const p = this.me, m = Object.keys(c).filter((k) => p[k] < c[k]).map((k) => RES_NAME[k].toLowerCase()); this.toast('Il manque : ' + m.join(', '), 'non'); Snd.play('no'); },
   /* ---------- barre du haut ---------- */
@@ -96,7 +96,7 @@ const UI = {
       const e = h.e, terre = M.filter((u) => !estNavire(u)), ferme = (q) => { this.ord(q.map((u) => u.id), { k: 'embarque', id: e.id }); mark(0x57e0c8); Snd.play('order'); this.toast('Embarquement', 'non'); }; if (e.o === S.human && e.t === 'transport' && terre.length && !dbl) { if (S.charge(e) >= PLACES) this.toast('Ce navire est plein', 'bad'); else return ferme(terre); }
       if (e.t === 'port' && e.p >= 1 && M.some((u) => u.t === 'marchand') && !S.foe(e.o, S.human)) { const u = M.find((q) => q.t === 'marchand'), H = S.portPres(u); if (S.escaleOk(u, e, H)) { this.ord(M.filter((q) => q.t === 'marchand').map((q) => q.id), { k: 'negoce', id: e.id }); mark(0xffd05a); Snd.play('order'); this.toast('Route commerciale : ' + S.gainEscale(H, e, S.human) + ' or par voyage', 'non'); return; } this.toast(e.o === S.human ? 'Choisis un autre port, plus loin que celui-ci' : 'Ce port ne communique pas par l’eau avec le tien', 'bad'); return; }
       if (e.o === S.human) {
-        if (work.length && !e.u && (e.p < 1 || e.hp < S.maxHp(e) - 1 || e.t === 'champ')) { if (e.t === 'champ' && e.p >= 1) { G.fait('cultiver', work.map((u) => u.id), e.id); } else this.ord(work.map((u) => u.id), { k: 'build', id: e.id }); mark(0x57e0c8); Snd.play('order'); return; }
+        if (work.length && !e.u && (e.p < 1 || e.hp < S.maxHp(e) - 1 || e.t === 'champ')) { if (e.t === 'champ' && e.p >= 1) { G.fait('cultiver', work.map((u) => u.id), e.id); } else this.ord(work.map((u) => u.id), { k: 'build', id: e.id }); mark(0x57e0c8); if (Snd.ctx) Snd.troupe = { ids: work.map((u) => u.id), k: 'build', t: Snd.ctx.currentTime }; Snd.play('order'); return; }
         if (work.length && !e.u && BUILDINGS[e.t].drop && work.some((u) => u.carry > 0 && BUILDINGS[e.t].drop.includes(u.ct))) { this.ord(work.map((u) => u.id), { k: 'drop', id: e.id }); Snd.play('order'); return; }
         if (right) return; if (dbl) this.setSel([...(e.u ? S.units : S.blds).values()].filter((q) => q.o === e.o && q.t === e.t && (e.u ? R.shown.has(q.id) : 1)).slice(0, 60).map((q) => q.id)); else this.setSel([e.id]); return;
       }
