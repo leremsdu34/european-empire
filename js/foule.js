@@ -14,6 +14,9 @@ const LOGIS = [6, 6, 8, 9, 10, 12, 14, 16];
 const placesLogis = (S, b) => (b.t === 'chaumiere' && S.o.v >= 9 ? LOGIS[S.players[b.o].era] : BUILDINGS[b.t].pop || 0);
 /* l'ordinateur voit plus grand quand la population permise dépasse 100 : 1 à 100, 4 à 400 */
 const ampleur = (S) => (S.o.v >= 9 ? Math.max(1, S.popMax() / 100) : 1);
+/* place que prend une unité (v >= 12) : au repos, en marche, au combat ; assez pour distinguer chaque groupe et le toucher du doigt */
+const ECART_AMPLE = { inf: [1.3, 1.15, 1.15], arch: [1.4, 1.2, 1.25], heal: [1, 0.9, 0.9], cav: [1.6, 1.35, 1.25], siege: [1.8, 1.4, 1.7], work: [0.5, 0.45, 0.45] };
+const ecartAmple = (u, d, m = u.act ? 2 : u.mv ? 1 : 0) => (d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : u.t === 'eclaireur' ? 0.9 : d.eng ? [2.1, 1.7, 1.9][m] : ECART_AMPLE[d.cls]?.[m] || 0.55);
 const PAS_EFFORT = 5000; // cases examinées au plus par pas pour chercher des chemins ; les autres troupes attendent leur tour, en ordre
 Object.assign(Sim.prototype, {
   chemins() { // au début du pas : ceux qui attendent un chemin, dans l'ordre d'arrivée
@@ -46,6 +49,25 @@ Object.assign(Sim.prototype, {
     if (!ok && c > 1000) this.echecs[k] = this.t + 8; // but hors d'atteinte : inutile de fouiller toute la carte à chaque essai
     if (P.length > 1) { this.routes.push({ o: u.o, b, p: reach, x: u.x, z: u.z, gx, gz, r: rect, P: P.slice(), ok, t: this.t }); this.oublie(); }
     return fini(P, ok, c + 40);
+  },
+  /* Ordre de bataille (v >= 12) : des lignes plus larges que profondes, face au but. Mêlée devant, puis tireurs selon leur portée, soigneurs, engins et canons au fond. */
+  lignes(us, ord, queue) {
+    if (us.some((u) => estNavire(u) || UD(u).cls === 'air') || us.every((u) => u.t === 'colon')) return false;
+    const w = this.world, L = [[], [], [], [], []], cx = us.reduce((a, u) => a + u.x, 0) / us.length, cz = us.reduce((a, u) => a + u.z, 0) / us.length, a = MM.atan2(ord.x - cx, ord.z - cz), s = MM.sin(a), c = MM.cos(a);
+    for (const u of us) { const d = UD(u); L[d.cls === 'work' || d.cls === 'heal' ? 3 : d.cls === 'siege' && d.range > 2 ? 4 : d.range < 2.5 || (d.cls === 'cav' && (d.eng || d.proj)) ? 0 : d.cls === 'arch' ? 2 : 1].push(u); } // chars et blindés ouvrent la marche
+    const pas = L.map((l) => l.reduce((m, u) => Math.max(m, ecartAmple(u, UD(u), 0)), 0)), large = clamp(Math.sqrt(us.length * 3) * 1.25, 4, 26); // front, en cases
+    const pied = us.filter((u) => UD(u).cls !== 'siege'), v = ord.k === 'amove' && pied.length ? pied.reduce((m, u) => Math.min(m, this.stats(u).speed), 99) : 0; // on marche au pas du plus lent, sauf les canons qui suivent
+    const zone = w.zoneAt(us[0].x, us[0].z), Z = w.zones(), prises = new Set(); let rec = 0;
+    L.forEach((l, q) => {
+      if (!l.length) return; const e = pas[q], col = Math.max(1, Math.floor(large / e)), rangs = Math.ceil(l.length / col);
+      l.sort((p, r) => (p.x - r.x) * c - (p.z - r.z) * s || p.id - r.id); // chacun garde son côté : les files ne se croisent pas
+      for (let r = 0; r < rangs; r++) { const T = l.filter((_, i) => i % rangs === r); T.forEach((u, i) => {
+        const lx = (i - (T.length - 1) / 2) * e + (r % 2 ? e * 0.25 : 0), lz = -rec - r * e; let x = clamp(ord.x + lx * c + lz * s, 0.5, this.n - 0.5), z = clamp(ord.z - lx * s + lz * c, 0.5, this.n - 0.5), k = Math.floor(z) * this.n + Math.floor(x);
+        if (!w.pass(k, u.o, this.own) || (Z[k] !== zone && Z[Math.floor(ord.z) * this.n + Math.floor(ord.x)] === zone)) { const p = w.proche(x, z, 7, (m) => Z[m] === zone && !prises.has(m)); if (p) { x = p[0]; z = p[1]; k = Math.floor(z) * this.n + Math.floor(x); prises.add(k); } else { x = ord.x; z = ord.z; } }
+        this.give(u, v ? { k: ord.k, x, z, a, v: UD(u).cls === 'siege' ? 0 : v } : { k: ord.k, x, z, a }, queue); }); }
+      rec += rangs * e + 0.5;
+    });
+    return true;
   },
   oublie() { if (this.routes.length > 90) this.routes.splice(this.routes.findIndex((q) => !q.m || this.routes.length > 120), 1); },
   demandeMer(u, rect, reach, ok) { // ok : le but touche l'eau de ce navire ; sinon on s'en approche seulement

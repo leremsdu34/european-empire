@@ -2,9 +2,9 @@
 'use strict';
 const TICK = 0.05;
 const ECART = { inf: [1.0, 0.8, 0.62], arch: [1.05, 0.85, 0.72], heal: [0.8, 0.7, 0.6], cav: [1.35, 1.05, 0.85, 0.7], siege: [1.3, 1.05, 0.95], work: [0.5, 0.45, 0.45] }; // distance entre deux escouades : à l'arrêt, en marche, au combat
-function ecart(u) { const d = UD(u); return d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : d.eng ? 1.5 : ECART[d.cls]?.[u.t === 'eclaireur' ? 3 : u.act ? 2 : u.mv ? 1 : 0] || 0.55; }
+function ecart(u) { const d = UD(u); if (AMPLE) return ecartAmple(u, d); return d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : d.eng ? 1.5 : ECART[d.cls]?.[u.t === 'eclaireur' ? 3 : u.act ? 2 : u.mv ? 1 : 0] || 0.55; }
 class Sim {
-  constructor(o) { // o : {n,map,seed,diff,factions:[…],human:0}
+  constructor(o) { regime(o); // o : {n,map,seed,diff,factions:[…],human:0}
     this.o = o; this.cles = o.v >= 5; o.players = o.factions.length; this.human = o.human ?? 0; this.hum = o.hum || (this.human >= 0 ? [this.human] : []); // hum : tous les joueurs humains ; human : celui de cet appareil, qui ne change rien au déroulement
     this.world = new World(o); this.n = this.world.n; this.rng = new Rng(o.seed ^ 0x5bd1e995);
     this.t = 0; this.tickN = 0; this.nextId = 1; this.units = new Map(); this.blds = new Map(); this.shots = []; this.ev = []; this.over = null;
@@ -67,7 +67,7 @@ class Sim {
   }
   stats(e) {
     const m = this.players[e.o].mods;
-    if (!e.u) { const d = BUILDINGS[e.t]; const k = MM.pow(1.19, Math.max(0, this.players[e.o].era - d.era)); return { atk: (d.atk || 0) * k + (d.atk ? m.bldAtk + m.pierce : 0), range: (d.range || 0) + (d.atk ? m.rangeArch * 0.5 : 0), arm: [1, 8 + this.players[e.o].era] }; }
+    if (!e.u) { const d = BUILDINGS[e.t]; const k = MM.pow(1.19, Math.max(0, this.players[e.o].era - d.era)); return { atk: (d.atk || 0) * k + (d.atk ? m.bldAtk + m.pierce : 0), range: (d.range || 0) * (AMPLE ? ALLONGE[this.players[e.o].era] : 1) + (d.atk ? m.rangeArch * 0.5 : 0), arm: [1, 8 + this.players[e.o].era] }; }
     const d = UD(e), r = !!d.proj && d.cls !== 'siege', mil = d.cls !== 'work' && d.cls !== 'siege';
     return { atk: d.atk + (d.cls === 'work' ? m.workAtk : d.cls === 'siege' ? 0 : r ? m.pierce : m.melee), range: d.range * (e.rd ? 1.25 : 1) + (d.cls === 'arch' && r ? m.rangeArch : 0), arm: [d.arm[0] + (mil ? m.armor : 0), d.arm[1] + (mil ? m.armor : 0)], speed: d.speed * (d.cls === 'work' ? m.workSpeed : d.cls === 'cav' ? m.cavSpeed : 1) };
   }
@@ -96,7 +96,7 @@ class Sim {
     if (ids && ids.length) this.order(ids, { k: 'build', id: b.id }); return b;
   }
   order(ids, ord, queue) {
-    const us = ids.map((i) => this.units.get(i)).filter(Boolean); if (!us.length || this.ordreMer(us, ord, queue)) return;
+    const us = ids.map((i) => this.units.get(i)).filter(Boolean); if (!us.length || this.ordreMer(us, ord, queue)) return; if (this.o.v >= 12 && us.length > 1 && (ord.k === 'move' || ord.k === 'amove') && this.lignes(us, ord, queue)) return;
     if (ord.k === 'move' || ord.k === 'amove') { // formation en carré autour du point visé
       const col = Math.ceil(Math.sqrt(us.length)), cx = us.reduce((a, u) => a + u.x, 0) / us.length, cz = us.reduce((a, u) => a + u.z, 0) / us.length, a = MM.atan2(ord.x - cx, ord.z - cz), cav = us.some((u) => ['cav', 'siege'].includes(UD(u).cls)), sp = us.every((u) => u.t === 'colon') ? 0.7 : cav ? 1.4 : 1.15;
       us.sort((p, q) => UNITS[p.t].range - UNITS[q.t].range);
@@ -166,7 +166,7 @@ class Sim {
   }
   engage(u, e, st, d) { // poursuit et frappe ; vrai si la cible n'est plus valable
     if (!e || e.hp <= 0 || !d.atk || !this.foe(e.o, u.o) || this.horsAtteinte(u, d, e) || (d.onlyBld && e.u) || (e.u && st.range < 2 && (UD(e).cls === 'air' || (estNavire(e) && !estNavire(u))))) return true;
-    const q = this.dist(u, e); if (q <= st.range + (u.act ? 0.25 : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
+    const q = this.dist(u, e); if (q <= st.range + (u.act ? (AMPLE && st.range > 2 ? 0.7 : 0.25) : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
     u.act = 0; u.repath = (u.repath || 0) - TICK;
     if (!u.path || u.repath <= 0) { u.repath = e.u ? 0.6 : 3; const ok = this.tient(u, e) || this.gotoEnt(u, e, true); if (!ok && q > st.range + 2 && u.path.length === 0) return true; }
     if (this.breach(u, st, d)) return false;
@@ -179,7 +179,7 @@ class Sim {
   }
   /* ---------- boucle ---------- */
   tick() {
-    MM = this.o.v >= 3 ? EXACT : Math; this.t += TICK; this.tickN++; const g = this.grid; g.clear();
+    MM = this.o.v >= 3 ? EXACT : Math; regime(this.o); this.t += TICK; this.tickN++; const g = this.grid; g.clear();
     for (const u of this.units.values()) { const k = Math.floor(u.x / 4) * 1000 + Math.floor(u.z / 4); let c = g.get(k); if (!c) g.set(k, (c = [])); c.push(u); }
     if (this.file) this.chemins();
     for (const u of this.units.values()) this.tickUnit(u);
@@ -197,7 +197,7 @@ class Sim {
     for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = g.get(a * 1000 + b); if (!c) continue; for (let q = 0; q < c.length; q++) {
       if (c.s[q] !== sorte) continue; const e = c[q], R = mer ? R0 : (R0 + c.r[q]) / 2, x = u.x - e.x, z = u.z - e.z; if (x >= R || -x >= R || z >= R || -z >= R || e === u) continue; const d = MM.hypot(x, z); if (d >= R) continue;
       if (d < 0.01) { const w = (u.id * 2.4) % 6.28; dx += MM.cos(w) * 0.3; dz += MM.sin(w) * 0.3; continue; } const f = (R - d) / R; dx += (x / d) * f; dz += (z / d) * f; } }
-    const L = MM.hypot(dx, dz); if (L < 0.04) return; const s = Math.min(L, 1) * (u.mv ? 1.1 : 1.6) * TICK * (u.act ? 0.35 : 1); this.shift(u, (dx / L) * s, (dz / L) * s);
+    const L = MM.hypot(dx, dz); if (L < 0.04) return; const s = Math.min(L, 1) * (u.mv ? 1.1 : 1.6) * TICK * (u.act ? (AMPLE && UD(u).proj ? 0.7 : 0.35) : 1); this.shift(u, (dx / L) * s, (dz / L) * s);
   }
   tickUnit(u) {
     if (u.hp <= 0) return; u.px = u.x; u.pz = u.z; u.mv = 0; if (u.cd > 0) u.cd -= TICK; if (u.chute) { if (this.t < u.chute) return; u.chute = 0; } // en parachute
@@ -215,7 +215,7 @@ class Sim {
           if (u.sub) { const e = this.get(u.sub); u.scan -= TICK; if (this.engage(u, e, st, d)) { u.sub = 0; u.path = null; u.act = 0; u.scan = 0; } else { if (u.scan <= 0 && e && !e.u && !u.act) { u.scan = 0.7; const f = this.findEnemy(u, d.los, d); if (f && f.u) u.sub = f.id; } break; } }
           u.scan -= TICK; if (u.scan <= 0) { u.scan = 0.4; const e = this.findEnemy(u, d.los * 0.95, d); if (e) { u.sub = e.id; u.path = null; u.repath = 0; break; } }
         }
-        u.act = 0; if (!u.path) { this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0, true); } if (d.atk && this.breach(u, st, d)) break; if (this.step(u, st.speed)) this.done(u); break;
+        u.act = 0; if (!u.path) { this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0, true); } if (d.atk && this.breach(u, st, d)) break; if (this.step(u, o.v ? Math.min(o.v, st.speed) : st.speed)) { if (o.v && o.a !== undefined) u.dir = o.a; this.done(u); } break;
       }
       case 'atk': {
         const e = this.get(o.id); if (o.auto && MM.hypot(u.x - o.hx, u.z - o.hz) > d.los + 5) { this.set(u, { k: 'move', x: o.hx, z: o.hz }); break; }
