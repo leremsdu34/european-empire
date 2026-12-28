@@ -113,7 +113,7 @@ function aiMer(S, p, U, B, work, home, wips, erect, spare) {
   const P = B.filter((b) => b.t === 'port' && b.p >= 1), navs = U.filter(estNavire), n = {}; for (const u of navs) n[u.t] = (n[u.t] || 0) + 1; for (const b of P) for (const q of b.q) if (q.k === 'u') n[q.id] = (n[q.id] || 0) + 1;
   if (A.rive && !B.some((b) => b.t === 'port') && work.length >= 15 * Math.min(1, DIFF[S.o.diff].workers[7] / 38) && wips < 3 && S.can(p, S.cost(p, 'b', 'port')) && S.t > (A.riveB || 0)) { A.riveB = S.t + 12; let us = work.filter((u) => u.ord.k !== 'build' && !u.ret).sort((a, b) => MM.hypot(a.x - A.rive[0], a.z - A.rive[1]) - MM.hypot(b.x - A.rive[0], b.z - A.rive[1])).slice(0, 2); if (us.length) { const back = us.map((u) => (u.ord.k === 'gather' || u.ord.k === 'farm' ? u.ord : null)), b = S.place(p.i, 'port', A.rive[0], A.rive[1], us.map((u) => u.id)); if (b && b.id) us.forEach((u, i) => { u.ord.back = back[i]; }); else A.rive = undefined; } }
   if (!P.length) return; const b = P[0], zone = S.zonePort(b); let bancs = 0; const Z = w.nzones(); for (const r of w.res) if (r && r.kind === 'fish' && r.amt > 60 && Z[Math.floor(r.z) * w.n + Math.floor(r.x)] === zone) bancs++;
-  const veut = (t, k) => { if ((n[t] || 0) >= k || b.q.length > 1 || UNITS[t].era > p.era) return false; if (!spare(S.cost(p, 'u', t))) return false; return S.train(b, t) === 'ok'; };
+  const veut = (t, k) => { if (A.expT !== undefined) return false; if ((n[t] || 0) >= k || b.q.length > 1 || UNITS[t].era > p.era) return false; if (!spare(S.cost(p, 'u', t))) return false; return S.train(b, t) === 'ok'; };
   const voisins = S.players.filter((q) => q.i !== p.i && q.alive && S.ports(q.i, zone).length), ennemis = voisins.filter((q) => S.foe(q.i, p.i)), amis = voisins.length - ennemis.length, faux = { u: 1, o: p.i, x: b.x, z: b.z };
   veut('pecheur', Math.min(4, Math.ceil(bancs / 2))); if (amis) veut('marchand', Math.min(3, p.era)); if (voisins.length || p.era > 2) { veut('galere', [0, 1, 2, 2, 3, 3, 4, 4][p.era] + (ennemis.length ? 1 : 0)); if (p.era > 6) veut('sousmarin', ennemis.length ? 2 : 1); if (ennemis.length || p.era > 4) veut('vaisseau', [0, 0, 0, 1, 1, 2, 2, 3][p.era]); }
   for (const u of navs) if (u.ord.k === 'idle') { if (u.t === 'pecheur' && S.bancPres(u, u.x, u.z)) S.give(u, { k: 'gather', id: 0, kind: 'fish' }); else if (u.t === 'marchand' && S.meilleureEscale(u, b)) S.give(u, { k: 'negoce', id: 0, home: b.id }); }
@@ -125,4 +125,23 @@ function aiRive(S, p, home) { // meilleure rive autour de la capitale : proche, 
     const d = MM.hypot(i + s / 2 - home.x, j + s / 2 - home.z); if (d > R || d < 5 || d - 12 >= bs) continue; let e = 0; for (const k of [j * n + i, j * n + i + s - 1, (j + s - 1) * n + i, (j + s - 1) * n + i + s - 1]) e += w.water[k]; if (e < 1 || e > 3 || !S.canPlace('port', p.i, i, j)) continue;
     let ok = false; for (let q = -1; q <= s && !ok; q++) for (const k of [(j - 1) * n + i + q, (j + s) * n + i + q, (j + q) * n + i - 1, (j + q) * n + i + s]) if (Z[k] === zh) ok = true; if (!ok) continue; const t = w.ntaille[S.zonePort({ i, j, s })], v = d - Math.min(12, t / 60); if (v < bs) { bs = v; best = [i, j]; } }
   return best;
+}
+/* ce rival a-t-il un bâtiment que cette troupe peut rejoindre à pied ? */
+function aiAtteint(S, u, q) { if (UD(u).cls === 'air') return true; for (const b of S.blds.values()) if (b.o === q.i && !BUILDINGS[b.t].wall && S.world.reachable(u.x, u.z, [b.i, b.j, b.i + b.s - 1, b.j + b.s - 1], 1)) return true; return false; }
+/* expédition par la mer : 'attend' tant que les navires se construisent, 'parti' quand les troupes montent à bord, rien si elle est impossible */
+function aiEmbarque(S, p, us, home, foes) {
+  const A = p.a, w = S.world, P = S.ports(p.i), T = us.filter((u) => UD(u).cls !== 'air'); if (A.exp || !P.length || p.era < 1 || !T.length) return '';
+  const b = P[0], zone = S.zonePort(b); let but = null, bd = 1e9;
+  for (const e of S.blds.values()) { if (!foes.some((q) => q.i === e.o) || BUILDINGS[e.t].wall || BUILDINGS[e.t].flat) continue; const d = MM.hypot(e.x - home.x, e.z - home.z) - (e.t === 'halle' ? 8 : 0); if (d >= bd) continue; const m = w.versEau(e.x, e.z, zone, 22), zt = w.zoneAt(e.x, e.z + e.s / 2 + 0.6), r = m && zt && w.versTerre(m[0], m[1], zt, 5); if (r) { bd = d; but = r; } }
+  if (!but) return ''; let pop = 0; for (const u of T) pop += UD(u).pop || 1;
+  const V = [...S.units.values()].filter((v) => v.o === p.i && v.t === 'transport' && v.ord.k === 'idle' && !(v.cg && v.cg.length)), pl = UF('transport', p.era, p.f).places, veut = Math.min(3, Math.ceil(pop / pl)); if (A.expT === undefined) A.expT = S.t;
+  if (V.length < veut && (!V.length || S.t - A.expT < 90)) { if (V.length + b.q.filter((q) => q.id === 'transport').length < veut && S.train(b, 'transport') === 'ok') b.q.unshift(b.q.pop()); /* les transports passent avant le reste */ return 'attend'; }
+  A.expT = undefined; let i = 0; const pris = []; for (const v of V.slice(0, veut)) { let c = 0; const L = []; while (i < T.length && c + (UD(T[i]).pop || 1) <= pl) { c += UD(T[i]).pop || 1; L.push(T[i++].id); } if (L.length) { S.order(L, { k: 'embarque', id: v.id }); pris.push(v.id); } }
+  A.exp = { v: pris, t: S.t, st: 0, x: but[0], z: but[1], b: b.id }; return 'parti';
+}
+function aiTraversee(S, p) { // suit l'expédition en cours
+  const A = p.a, X = A.exp; if (A.expT !== undefined && S.t - A.expT > 150) A.expT = undefined; if (!X) return; const V = X.v.map((i) => S.units.get(i)).filter((v) => v && v.o === p.i); if (!V.length) { A.exp = null; return; }
+  if (X.st === 0) { let monte = false; for (const u of S.units.values()) if (u.o === p.i && u.ord.k === 'embarque' && X.v.includes(u.ord.id)) { monte = true; break; } if (monte && S.t - X.t < 60) return; for (const u of S.units.values()) if (u.o === p.i && u.ord.k === 'embarque' && X.v.includes(u.ord.id)) S.give(u, { k: 'idle' }); for (const v of V) if (v.cg && v.cg.length) S.order([v.id], { k: 'move', x: X.x, z: X.z }); X.st = 1; X.t = S.t; return; }
+  const plein = V.filter((v) => v.cg && v.cg.length); if (plein.length && S.t - X.t < 300) { for (const v of plein) if (v.ord.k === 'idle') S.order([v.id], { k: 'move', x: X.x, z: X.z }); return; }
+  const b = S.blds.get(X.b), c = b && S.placeMer(b, b.x, b.z); if (c) S.order(V.map((v) => v.id), { k: 'move', x: c[0], z: c[1] }); A.exp = null;
 }

@@ -136,6 +136,7 @@ const RESNODES = {
 };
 const FARM_RATE = 0.95;
 const MAPS = {
+  europe: { name: 'Europe', desc: 'Chaque peuple part de sa vraie terre', europe: 1, min: 120, water: 0.1, forest: 0.49, hills: 1, th: [[1.0, 0.94, 1.0], [1.22, 1.0, 1.03], [0.74, 0.78, 0.84]], bois: ['pine', 'oak', 'birch', 'oak'] },
   vallee: { name: 'Val de Loire', desc: 'Un fleuve, trois gués à tenir', river: 1, water: 0.16, forest: 0.50, hills: 1.0 },
   lacs: { name: 'Lacs de Mazurie', desc: 'Passages étroits entre les eaux', water: 0.35, forest: 0.47, hills: 0.8 },
   hauts: { name: 'Hautes terres d’Écosse', desc: 'Landes et collines, avantage aux hauteurs', water: 0.12, forest: 0.44, hills: 1.9 },
@@ -146,6 +147,8 @@ const MAPS = {
   baltique: { name: 'Mer Baltique', desc: 'Une mer au centre : ports et flottes décident de tout', baie: 1, water: 0.1, forest: 0.46, hills: 0.9, th: [[0.84, 0.9, 1.0], [1.06, 0.97, 1.03], [0.62, 0.72, 0.8]], bois: ['pine', 'birch', 'pine', 'oak'] },
   hiver: { name: 'Hiver de Laponie', desc: 'Neige, sapins et lacs froids', neige: 1, water: 0.24, forest: 0.5, hills: 1.0, th: [[0.8, 0.84, 0.98], [1.02, 0.94, 1.05], [0.56, 0.68, 0.8]], bois: ['pine', 'pine', 'pine', 'birch'] },
 };
+/* certaines cartes demandent de la place : plus petite grandeur permise */
+const tailleMin = (map, size) => (SIZES[size].n < (MAPS[map].min || 0) ? Object.keys(SIZES).find((k) => SIZES[k].n >= MAPS[map].min) : size);
 /* règles de partie : réglables à la création et en pause ; les anciennes parties gardent les valeurs par défaut */
 const VICTOIRES = {
   ko: ['Suprématie', 'Élimine tout : bâtiments et colons de chaque rival'],

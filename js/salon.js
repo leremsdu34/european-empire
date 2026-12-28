@@ -54,7 +54,7 @@ const LIGNE = {
     m.onclick = (e) => {
       const t = e.target.closest('button'), d = t && t.dataset; if (!t || t.id || !this.canal) return; Snd.start(); Snd.play('tap'); const moi = this.moi, pris = (this.pl || []).filter((q) => q.pid !== moi.pid);
       if (d.e) { let i = PEUPLES.indexOf(this.monF()); for (let k = 0; k < 8; k++) { i = (i + +d.e + PEUPLES.length) % PEUPLES.length; if (!pris.some((q) => q.f === PEUPLES[i])) break; } moi.f = PEUPLES[i]; } else if (d.tc) { if (!pris.some((q) => q.col === +d.tc)) moi.col = +d.tc; }
-      else if (this.hote && d.k) { const c = this.cfg; if (d.k === 'vic' || d.k.startsWith('r:')) { if (!UI.regleSet(c, d.k, d.v)) this.dit('Garde au moins un type de victoire.'); } else c[d.k] = ['ia', 'era', 'vit'].includes(d.k) ? +d.v : d.v; this.cfg = reglesSaines(c); if (d.k === 'ia' || d.k === 'size') this.tailles(d.k); G.store('ligne-cfg', this.cfg); }
+      else if (this.hote && d.k) { const c = this.cfg; if (d.k === 'vic' || d.k.startsWith('r:')) { if (!UI.regleSet(c, d.k, d.v)) this.dit('Garde au moins un type de victoire.'); } else c[d.k] = ['ia', 'era', 'vit'].includes(d.k) ? +d.v : d.v; this.cfg = reglesSaines(c); if (d.k === 'map' || d.k === 'size') this.cfg.size = tailleMin(this.cfg.map, this.cfg.size); if (d.k === 'ia' || d.k === 'size') this.tailles(d.k); G.store('ligne-cfg', this.cfg); }
       this.garde(); this.maj();
     }; this.maj();
   },
@@ -139,7 +139,7 @@ const copie = (o) => JSON.parse(JSON.stringify(o));
 /* réglages reçus : seules les valeurs que nous connaissons passent */
 function reglesSaines(c) {
   const dans = (T, v, d) => (typeof v === 'string' && Object.hasOwn(T, v) ? v : d), r = {}; for (const k in REGLES) if (c.r && REGLES[k].o.some((q) => q[0] === c.r[k])) r[k] = c.r[k]; const vic = [...new Set(Array.isArray(c.vic) ? c.vic.filter((v) => typeof v === 'string' && Object.hasOwn(VICTOIRES, v)) : [])]; const eq = dans(EQUIPES, c.eq, 'chacun'), ia = Number.isInteger(c.ia) ? clamp(c.ia, 0, 6) : 1;
-  return { map: dans(MAPS, c.map, 'vallee'), size: dans(SIZES, c.size, 'petite'), diff: dans(DIFF, c.diff, 'normal'), era: Number.isInteger(c.era) && ERAS[c.era] ? c.era : 0, ia: eq === 'ensemble' ? Math.max(1, ia) : ia, eq, vit: VITESSES.some((q) => q[0] === c.vit) ? c.vit : 1, vic: vic.length ? vic : VIC_DEF.slice(), r };
+  return { map: dans(MAPS, c.map, 'vallee'), size: tailleMin(dans(MAPS, c.map, 'vallee'), dans(SIZES, c.size, 'petite')), diff: dans(DIFF, c.diff, 'normal'), era: Number.isInteger(c.era) && ERAS[c.era] ? c.era : 0, ia: eq === 'ensemble' ? Math.max(1, ia) : ia, eq, vit: VITESSES.some((q) => q[0] === c.vit) ? c.vit : 1, vic: vic.length ? vic : VIC_DEF.slice(), r };
 }
 function ouvertureSaine(g) { // ouverture de partie reçue de l'hôte ; null si quelque chose cloche
   if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !/^[a-z0-9]{4,12}-[a-z0-9]{3,8}$/.test(g.id) || !Array.isArray(g.j) || !g.o || typeof g.o !== 'object') return null; const j = g.j.slice(0, 8).map((q) => ({ pid: q && q.pid, nom: nomPropre(q && q.nom) || 'Joueur' })); if (j.length < 2 || j.some((q) => typeof q.pid !== 'string' || !/^[a-z0-9]{10}$/.test(q.pid)) || new Set(j.map((q) => q.pid)).size !== j.length) return null;

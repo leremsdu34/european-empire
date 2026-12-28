@@ -52,13 +52,13 @@ const G = {
     $('s-g').onclick = () => { Snd.start(); if (s) UI.confirm('Nouvelle partie', 'Ta partie en cours, ' + Math.floor(s.t / 60) + ' min, sera effacée.', 'Commencer', () => this.start()); else this.start(); };
   },
   regler(k, v) { // le nombre de joueurs et la grandeur de la carte s'accordent toujours
-    const c = this.cfg, noms = Object.keys(SIZES); c[k] = k === 'foes' || k === 'era' ? +v : v; const trop = c.foes + 1 > SIZES[c.size].max; if (!trop) return;
+    const c = this.cfg, noms = Object.keys(SIZES); c[k] = k === 'foes' || k === 'era' ? +v : v; const s = tailleMin(c.map, c.size); if (s !== c.size) { c.size = s; this.note = 'carte'; } const trop = c.foes + 1 > SIZES[c.size].max; if (!trop) return;
     if (k === 'foes') { c.size = noms.find((q) => SIZES[q].max > c.foes); this.note = 'size'; } else { c.foes = SIZES[c.size].max - 1; this.note = 'foes'; }
   },
   majHome() { // met à jour les choix en place : pas de clignotement ni de saut de défilement
     const m = $('menu'), c = this.cfg, F = FACTIONS[c.f], mot = (k, t) => { const q = m.querySelector('[data-t=' + k + ']'); q.textContent = t; q.classList.toggle('neuf', this.note === k); }, n = c.foes + 1;
     m.querySelector('[data-emp]').innerHTML = visage(c.f) + '<span><b>' + F.emp + '</b><small>' + F.land + '</small></span>'; m.querySelector('.emp').className = 'emp f-' + c.f;
-    mot('foes', this.note === 'foes' ? 'Ramené à ' + n + ' sur cette carte' : 'Toi et ' + (n === 2 ? '1 rival' : n - 1 + ' rivaux')); mot('map', MAPS[c.map].desc); mot('size', this.note === 'size' ? 'Agrandie pour ' + n + ' joueurs' : SIZES[c.size].desc);
+    mot('foes', this.note === 'foes' ? 'Ramené à ' + n + ' sur cette carte' : 'Toi et ' + (n === 2 ? '1 rival' : n - 1 + ' rivaux')); mot('map', MAPS[c.map].desc); mot('size', this.note === 'carte' ? 'Cette carte demande au moins cette grandeur' : this.note === 'size' ? 'Agrandie pour ' + n + ' joueurs' : SIZES[c.size].desc);
     mot('diff', DIFF[c.diff].desc); $('m-d').innerHTML = UI.ligne('Difficulté', 'data-k="diff"', Object.entries(DIFF).map(([k, v]) => [k, v.name]), c.diff); mot('plus', 'Départ : ' + ERAS[c.era].short + '. Victoire : ' + Object.keys(VICTOIRES).filter((k) => vicOn(c, k)).map((k) => VICTOIRES[k][0]).join(', '));
     m.querySelector('[data-plus]').setAttribute('aria-expanded', !!this.plus);
     $('m-p').innerHTML = !this.plus ? '' : UI.ligne('Époque de départ', 'data-k="era"', ERAS.map((e, i) => [i, e.short]), c.era) + '<p>' + (this.note === 'vic' ? 'Garde au moins un type de victoire.' : 'Types de victoire, un ou plusieurs') + '</p>' + UI.regles(c, 'vic') + Object.keys(REGLES).filter((k) => !REGLES[k].si || vicOn(c, REGLES[k].si)).map((k) => UI.regles(c, k)).join('') + '<h3>Couleurs</h3>' + UI.couleurs(Array.from({ length: n }, (_, i) => (i ? 'Rival ' + i : 'Toi')), c.cols) + '<h3>Affichage et son</h3>' + UI.options() + '<p>Ces choix et la partie en cours restent sur cet appareil.</p>';
@@ -72,7 +72,7 @@ const G = {
   apercus() { // vignette de chaque carte, dessinée une par une pour ne pas bloquer l'écran
     this.ap = this.ap || {}; const k = Object.keys(MAPS).find((q) => !this.ap[q]); if (!k || this.apT) return;
     this.apT = setTimeout(() => {
-      this.apT = 0; if (this.state !== 'menu') return; const n = 72, W = new World({ n, map: k, seed: 7, players: 3, v: 3 }), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), I = x.createImageData(n, n), M = MAPS[k];
+      this.apT = 0; if (this.state !== 'menu') return; const W = new World({ n: 72, map: k, seed: 7, players: MAPS[k].europe ? 8 : 3, v: 3 }), n = W.n, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), I = x.createImageData(n, n), M = MAPS[k];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, r = W.resAt[q] && W.res[W.resAt[q]].kind, h = W.height(i + 0.5, j + 0.5), s = 1 + (h - W.height(i + 1.5, j + 1.5)) * 0.35; let C = W.water[q] ? [44, 104, 134] : r === 'tree' ? (M.neige ? [92, 116, 112] : [48, 84, 42]) : r === 'gold' ? [255, 208, 80] : r === 'stone' ? [205, 205, 200] : M.neige ? [214, 222, 230] : k === 'steppe' ? [186, 164, 92] : k === 'mediterranee' ? [172, 156, 96] : [112, 142, 72]; if (!W.water[q]) C = C.map((v) => v * clamp(s, 0.6, 1.35)); I.data.set([C[0], C[1], C[2], 255], q * 4); }
       x.putImageData(I, 0, 0); for (const s of W.starts) { x.fillStyle = '#d8412f'; x.fillRect(s.x - 2, s.z - 2, 4, 4); } this.ap[k] = c.toDataURL(); const im = document.querySelector('[data-ap=' + k + ']'); if (im) im.src = this.ap[k]; this.apercus();
     }, 40);
@@ -113,7 +113,7 @@ const G = {
 function v0(g, dt) { const k = g.keys, s = 620 * dt; let x = 0, y = 0; if (k.has('arrowleft')) x += s; if (k.has('arrowright')) x -= s; if (k.has('arrowup')) y += s; if (k.has('arrowdown')) y -= s; if (x || y) g.pan(x, y); UI.bord(dt); }
 {
   const boot = (h) => {
-    const o = G.store('opt'), c = G.store('cfg'); if (o) Object.assign(G.opt, o); if (c && !(Array.isArray(c.cols) && c.cols.slice().sort().join('') === '01234567')) delete c.cols; if (c && PEUPLES.includes(c.f) && MAPS[c.map] && DIFF[c.diff] && SIZES[c.size]) Object.assign(G.cfg, c); [Snd.on, Snd.music] = G.opt.snd;
+    const o = G.store('opt'), c = G.store('cfg'); if (o) Object.assign(G.opt, o); if (c && !(Array.isArray(c.cols) && c.cols.slice().sort().join('') === '01234567')) delete c.cols; if (c && PEUPLES.includes(c.f) && MAPS[c.map] && DIFF[c.diff] && SIZES[c.size]) { Object.assign(G.cfg, c); G.cfg.size = tailleMin(G.cfg.map, G.cfg.size); } [Snd.on, Snd.music] = G.opt.snd;
     try { G.R = new Renderer($('c')); } catch (e) { $('load').firstElementChild.textContent = 'La 3D n’est pas disponible sur ce navigateur.'; return; }
     G.R.resize(); addEventListener('resize', () => G.R.resize()); UI.bind($('c')); UI.appli(); LIGNE.init(); document.addEventListener('visibilitychange', () => { const N = G.net; if (N) { N.cache = document.hidden; N.publie(true); LIGNE.fT = Date.now(); if (document.hidden) LIGNE.conserve(); } if (document.hidden) { G.save(); if (Snd.ctx) Snd.ctx.suspend(); if (G.live() && !N) UI.pause(); } else if (Snd.ctx) Snd.ctx.resume(); });
     const d = h && h.save, go = () => { if (d && d.o.factions.every((f) => FACTIONS[f])) G.resume(d); else { G.menu(); $('load').hidden = true; } requestAnimationFrame((t) => G.loop(t)); }; Renderer.pret.then(go, go);

@@ -35,11 +35,12 @@ function makeNoise(rng) {
 class World {
   constructor(o) { // o : {n, map, seed, players, v} ; v : version du tracé, absente des parties d'avant le 28/12/2026, qui doivent retrouver leur carte à l'identique
     this.o = o; MM = o.v >= 3 ? EXACT : Math;
+    if (MAPS[o.map].europe) { this.generate(o, o.seed); for (const ile of [false, true]) this.relie(this.starts.concat(this.cairns).filter((t) => !!t.ile === ile), true); return; } // les îles restent des îles
     for (let tries = 0; ; tries++) { this.generate(o, o.seed + tries * 7919); if (this.connected()) break; if (o.v && tries > 0) { this.relie(); if (this.connected()) break; } if (tries > 12) break; }
   }
   generate(o, seed) {
     this.zdirty = true;
-    const n = this.n = o.n, rng = new Rng(seed), M = MAPS[o.map];
+    const M = MAPS[o.map], n = this.n = Math.max(o.n, M.min || 0), rng = new Rng(seed);
     const nz = makeNoise(rng), nf = makeNoise(rng), nh = makeNoise(rng);
     this.h = new Float32Array((n + 1) * (n + 1));
     this.water = new Uint8Array(n * n); this.solid = new Uint8Array(n * n); // relief infranchissable + gisements
@@ -54,12 +55,14 @@ class World {
       const a = entre ? a0 + pas * (Math.floor((i * P) / nc) + 0.5) : a0 + (P === 2 ? Math.PI / 2 : Math.PI / P) + (i * 2 * Math.PI) / (P === 2 ? 2 : nc), r = M.baie ? n * (P === 2 ? 0.37 : 0.42) : P === 2 && i === 2 ? 0 : n * (P === 2 ? 0.27 : 0.2);
       this.cairns.push({ x: Math.round(c + MM.cos(a) * r) + 0.5, z: Math.round(c + MM.sin(a) * r) + 0.5 });
     }
+    if (M.europe) { this.starts = EUROPE.departs(o.factions, P, n); this.cairns = EUROPE.sites(n); }
     const near = (x, z) => { let d = 99; for (const s of this.starts) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; };
     const nearC = (x, z) => { let d = 99; for (const s of this.cairns) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; };
     // rivière sinueuse coupant la carte entre les camps, avec des gués
     const riv = M.river ? { a: P > 4 ? a0 + pas * (Math.floor(P / 4) + 0.5) : a0 + Math.PI / 2, ph: rng.range(0, 6), g: [-0.27, 0.02, 0.3].map((v) => v * n + rng.range(-3, 3)) } : null;
     const river = (x, z) => { if (!riv) return 0; const X = x - c, Z = z - c, u = X * MM.cos(riv.a) + Z * MM.sin(riv.a), v = -X * MM.sin(riv.a) + Z * MM.cos(riv.a) + MM.sin(u / 8.5 + riv.ph) * 3.6 + MM.sin(u / 4 + riv.ph) * 0.9 + (P === 3 ? 3 : 0), ford = Math.min(...riv.g.map((g) => Math.abs(u - g))); return smooth(3.5, 1.7, Math.abs(v)) * (0.24 + 0.76 * smooth(1.6, 3.6, ford)); };
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      if (M.europe) { this.h[j * (n + 1) + i] = EUROPE.sol(i, j, n, nz, nh, near(i, j), nearC(i, j)); continue; }
       const w = nz(i / 13, j / 13), hill = MM.pow(nh(i / 15 + 20, j / 15), 2.2) * 5.2 * M.hills;
       let h = 0.35 + hill;
       const free = Math.min(smooth(9, 15, near(i, j)), smooth(3, 6, nearC(i, j)));
@@ -89,7 +92,7 @@ class World {
       const d = at(0.65, 12); for (let k = 0; k < 4; k++) this.addRes('deer', clamp(d[0] + rng.range(-1.5, 1.5), 2, n - 3), clamp(d[1] + rng.range(-1.5, 1.5), 2, n - 3), true);
       cluster('gold', ...at(1.9, 17), 5, 2.6); cluster('stone', ...at(4.3, 18), 4, 2.4);
     });
-    const spots = Math.round((n * n) / 1500);
+    const spots = Math.round((n * n) / (M.europe ? 700 : 1500));
     for (let k = 0; k < spots * 3; k++) {
       const x = rng.int(5, n - 6), z = rng.int(5, n - 6);
       if (near(x, z) < 19 || nearC(x, z) < 5 || !free(x, z)) continue;
@@ -99,7 +102,7 @@ class World {
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
       if (!free(i, j) || near(i, j) < 11.5 || nearC(i, j) < 4.5) continue;
       const f = nf(i / 9, j / 9), edge = Math.min(i, j, n - 1 - i, n - 1 - j) < 3 ? 0.13 : 0;
-      if (f + edge > 1 - M.forest + 0.06 && rng.next() < 0.86) this.addRes('tree', i, j); else if (rng.next() < 0.012) this.addRes('tree', i, j);
+      if (f + edge + (M.europe ? EUROPE.bois(i, j, n) : 0) > 1 - M.forest + 0.06 && rng.next() < 0.86) this.addRes('tree', i, j); else if (rng.next() < 0.012) this.addRes('tree', i, j);
     }
     this.eaux(seed);
   }
@@ -115,8 +118,9 @@ class World {
     return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + w] * (1 - u) + h[k + w + 1] * u) * v;
   }
   inside(i, j) { return i >= 0 && j >= 0 && i < this.n && j < this.n; }
-  relie() { // perce des sentiers dans la forêt vers les camps et les sites isolés
-    const n = this.n, but = this.starts.concat(this.cairns).map((t) => Math.floor(t.z) * n + Math.floor(t.x)), arbre = (k) => this.resAt[k] && this.res[this.resAt[k]].kind === 'tree';
+  relie(L = this.starts.concat(this.cairns), tout = false) { // tout : ouvre aussi un passage dans les gisements
+    // perce des sentiers dans la forêt vers les camps et les sites isolés
+    const n = this.n, but = L.map((t) => Math.floor(t.z) * n + Math.floor(t.x)), arbre = (k) => this.resAt[k] && (tout || this.res[this.resAt[k]].kind === 'tree');
     for (const b of but.slice(1)) {
       const D = new Float64Array(n * n).fill(1e9), par = new Int32Array(n * n).fill(-1), F = [[b]]; D[b] = 0; // files par coût entier : libre 1, arbre 4
       for (let c = 0; c < F.length && D[but[0]] > c; c++) for (const k of F[c] || []) {
