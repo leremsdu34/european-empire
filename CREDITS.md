@@ -46,3 +46,8 @@ Côtes tirées de Natural Earth (domaine public, naturalearthdata.com), par le p
 
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).
+
+# Emblèmes des pays
+Dessinés pour le jeu d'après les emblèmes historiques de chaque époque (js/blasons.js), sauf :
+- silhouettes de game-icons.net (Lorc, Delapouite et contributeurs), licence CC BY 3.0, recolorées et recadrées : bison, sanglier, roue dentée, dolmen, aigles, fleur de lys, faucille et marteau, harpe, couronne impériale, lauriers, palissade, poignard, coq, hache de pierre, pic. https://game-icons.net
+- lions et aigle à deux têtes tirés de flag-icons (Panayiotis Lipiridis), licence MIT. https://github.com/lipis/flag-icons
