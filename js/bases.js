@@ -105,11 +105,10 @@ Object.assign(Sim.prototype, {
     this.shots.push({ id: this.nextId++, k: 'rocket', crois: 1, x: u.x, z: u.z, y: 0, tx: x, tz: z, tid: e ? e.id : 0, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(1, L / CROIS.vitesse), atk: Math.round(st.atk * CROIS.force), cls: 'nav', bonus: { bld: 1.6, arme: 'croisiere' }, splash: CROIS.zone }); this.ev.push({ k: 'shoot', p: 'rocket', x: u.x, z: u.z, tx: x, tz: z, y: 0.2, big: true, id: u.id, fl: 0 }); return 'ok';
   },
   /* ---------- l'avion de transport vient charger là où on le lui dit (parties v >= V_CROIS) ---------- */
-  charger(v, x, z) { // il se pose au plus près du lieu touché ; les soldats voisins montent ; renvoie leur nombre, ou -1 sans terrain
-    const s = this.world.proche(x, z, 14, (m) => this.degage((m % this.n) + 0.5, Math.floor(m / this.n) + 0.5, v.o)); if (!s) return -1; const o = { k: 'pose', x: s[0], z: s[1] }, q = MM.hypot(s[0] - v.x, s[1] - v.z);
+  charger(v, x, z) { // il se pose au plus près du lieu touché et y attend ce que le joueur choisit d'embarquer ; renvoie 0, ou -1 sans terrain
+    const s = this.world.proche(x, z, 14, (m) => this.degage((m % this.n) + 0.5, Math.floor(m / this.n) + 0.5, v.o)); if (!s) return -1; const o = { k: 'pose', x: s[0], z: s[1], fixe: 1 }, q = MM.hypot(s[0] - v.x, s[1] - v.z);
     if (v.sol && !v.gar && q < 2.5) { o.x = v.x; o.z = v.z; this.give(v, { k: 'idle' }); } else { if (q < 9 && !v.gar) { const a = q > 1 ? MM.atan2(v.x - s[0], v.z - s[1]) : v.dir + Math.PI; o.ax = clamp(s[0] + MM.sin(a) * 11, 2, this.n - 2); o.az = clamp(s[1] + MM.cos(a) * 11, 2, this.n - 2); } this.give(v, o); }
-    let c = this.charge(v), n = 0; const L = [...this.units.values()].filter((u) => u.t !== 'colon' && u.t !== 'eclaireur' && u.ord.k !== 'atk' && u.ord.k !== 'embarque' && this.monteur(u, v) && MM.hypot(u.x - o.x, u.z - o.z) < 14).sort((a, b) => MM.hypot(a.x - o.x, a.z - o.z) - MM.hypot(b.x - o.x, b.z - o.z) || a.id - b.id);
-    for (const u of L) { const p = UD(u).pop || 1; if (c + p > placesDe(v)) continue; c += p; n++; this.give(u, { k: 'embarque', id: v.id, x: o.x, z: o.z }); } return n;
+    return 0;
   },
   retient(v) { // prêt à partir, il laisse monter ceux qui sont au pied de la rampe, douze secondes au plus
     if (!(this.o.v >= V_CROIS)) return false; if (v.pa === undefined) v.pa = this.t; if (this.t - v.pa > 12 || this.charge(v) >= placesDe(v)) return false; for (const u of this.units.values()) if (u.ord.k === 'embarque' && u.ord.id === v.id && MM.hypot(u.x - v.x, u.z - v.z) < 7) return true; return false;

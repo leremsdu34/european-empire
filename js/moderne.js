@@ -47,7 +47,9 @@ Object.assign(Sim.prototype, {
     const w = this.world, i0 = Math.floor(x), j0 = Math.floor(z), h = w.height(x, z); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (i * i + j * j > 6) continue; const k = (j0 + j) * w.n + i0 + i; if (!w.inside(i0 + i, j0 + j) || !w.pass(k, o, this.own) || w.occ[k] || Math.abs(w.height(i0 + i + 0.5, j0 + j + 0.5) - h) > 0.55) return false; } return true;
   },
   atterrir(v, T) {
-    const w = this.world, n = T.length, cx = T.reduce((a, u) => a + u.x, 0) / n, cz = T.reduce((a, u) => a + u.z, 0) / n, d = MM.hypot(v.x - cx, v.z - cz) || 1; if (v.sol && !v.gar && d < 16) { this.give(v, { k: 'idle' }); return [v.x, v.z]; }
+    const w = this.world, n = T.length, cx = T.reduce((a, u) => a + u.x, 0) / n, cz = T.reduce((a, u) => a + u.z, 0) / n, d = MM.hypot(v.x - cx, v.z - cz) || 1;
+    if (this.o.v >= V_CROIS && !v.gar && (v.sol || (v.ord.k === 'pose' && v.ord.fixe))) { const p = v.sol ? [v.x, v.z] : [v.ord.x, v.ord.z]; if (w.zoneAt(p[0], p[1]) === w.zoneAt(T[0].x, T[0].z)) { if (v.sol) this.give(v, { k: 'idle' }); return p; } } // posé là où le joueur l'a voulu : il n'en bouge plus, les troupes viennent à lui
+    if (v.sol && !v.gar && d < 16) { this.give(v, { k: 'idle' }); return [v.x, v.z]; }
     const zone = w.zoneAt(T[0].x, T[0].z), Z = w.zones(), k = Math.min(1, 4 / d), s = w.proche(cx + (v.x - cx) * k, cz + (v.z - cz) * k, 22, (m) => Z[m] === zone && this.degage((m % w.n) + 0.5, Math.floor(m / w.n) + 0.5, v.o)) || w.versTerre(v.x, v.z, zone, 24); if (!s) return null;
     const o = { k: 'pose', x: s[0], z: s[1] }, q = MM.hypot(s[0] - v.x, s[1] - v.z); if (q < 9) { const a = q > 1 ? MM.atan2(v.x - s[0], v.z - s[1]) : v.dir + Math.PI; o.ax = clamp(s[0] + MM.sin(a) * 11, 2, this.n - 2); o.az = clamp(s[1] + MM.cos(a) * 11, 2, this.n - 2); } this.give(v, o); return s;
   },
@@ -58,13 +60,14 @@ Object.assign(Sim.prototype, {
   },
   tickCargo(u, st) { // au sol tant qu'on ne lui demande rien d'autre ; il reprend de la vitesse en décollant
     const o = u.ord, part = u.sol && o.k !== 'idle' && !(o.k === 'pose' && !(this.o.v >= V_CROIS)) && !(o.k === 'depose' && MM.hypot(o.x - u.x, o.z - u.z) < 0.7); if (!part) u.pa = undefined; else if (this.retient(u)) st.speed = 0; else { u.sol = 0; u.dec = this.t; u.pa = undefined; }
-    if (this.o.v >= V_CROIS && !u.sol && !u.gar && !u.base && o.k === 'idle' && !u.act && (this.tickN + u.id) % 20 === 0 && this.degage(u.x, u.z, u.o) && ((u.cg && u.cg.length) || !this.baseProche(u, 7))) { let g = 0; this.near(u.x, u.z, 1.5, (e) => { if (e !== u && UD(e).cls !== 'air' && MM.hypot(e.x - u.x, e.z - u.z) < 1.5) g = 1; }); if (!g) u.sol = 1; } // au repos sur un terrain dégagé, il est posé pour de bon : on y monte sans qu'il redécolle if (u.dec !== undefined && this.t - u.dec < 2.4) st.speed *= 0.2 + (this.t - u.dec) / 3;
+    if (this.o.v >= V_CROIS && !u.sol && !u.gar && !u.base && o.k === 'idle' && !u.act && (this.tickN + u.id) % 20 === 0 && this.degage(u.x, u.z, u.o) && ((u.cg && u.cg.length) || !this.baseProche(u, 7))) { let g = 0; this.near(u.x, u.z, 1.5, (e) => { if (e !== u && UD(e).cls !== 'air' && MM.hypot(e.x - u.x, e.z - u.z) < 1.5) g = 1; }); if (!g) u.sol = 1; } // au repos sur un terrain dégagé, il est posé pour de bon : on y monte sans qu'il redécolle
+    if (u.dec !== undefined && this.t - u.dec < 2.4) st.speed *= 0.2 + (this.t - u.dec) / 3;
   },
   monterRampe(u, v, o, st) { // les troupes attendent à l'écart, puis montent une à une par la rampe arrière
     if (!v.sol) { if (v.ord.k === 'idle' && !o.w) { o.w = 1; this.atterrir(v, [u]); if (v.ord.k === 'pose') { o.x = v.ord.x; o.z = v.ord.z; } } if (MM.hypot(o.x - u.x, o.z - u.z) < ((UD(u).pop || 1) > 1 ? 4.8 : 3.6)) { u.path = null; u.mv = 0; this.face(u, v); return; } if (!u.path) this.goto(u, [Math.floor(o.x), Math.floor(o.z), Math.floor(o.x), Math.floor(o.z)], 0); this.step(u, st.speed); u.att = (u.att || 0) + TICK; if (u.att > 90) { u.att = 0; this.done(u); } return; }
     const x = v.x - MM.sin(v.dir) * 1.9, z = v.z - MM.cos(v.dir) * 1.9; if (!o.r) { o.r = 1; o.x = x; o.z = z; u.path = null; u.fail = 0; u.att = 0; } const q = MM.hypot(x - u.x, z - u.z);
     if (q < 0.8 || (q < 2.4 && u.att > 5) || (this.o.v >= V_CROIS && u.att > 3 && MM.hypot(v.x - u.x, v.z - u.z) < 4.5)) { /* arrière de l'avion contre un mur ou un arbre : on monte quand même */ u.path = null; u.mv = 0; if (v.mt !== undefined && this.t - v.mt < 0.4) return; v.mt = this.t; u.ord = { k: 'idle' }; u.next = null; u.carry = 0; u.att = 0; (v.cg = v.cg || []).push(u); this.units.delete(u.id); this.ev.push({ k: 'bord', o: u.o, x: u.x, z: u.z, v: v.t }); return; }
-    if (!u.path) this.goto(u, [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)], 0); if (this.step(u, st.speed)) u.path = null; u.att = (u.att || 0) + TICK; if (u.att > 45) { u.att = 0; this.done(u); }
+    if (!u.path) this.goto(u, [Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z)], 0); if (this.step(u, st.speed)) u.path = null; u.att = (u.att || 0) + TICK; if (u.att > (this.o.v >= V_CROIS ? 240 : 45)) { u.att = 0; this.done(u); }
   },
   /* pose les passagers autour d'un point ; renvoie ceux qui ont trouvé une place */
   poser(u, x, z, R) {
