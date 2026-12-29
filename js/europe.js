@@ -19,8 +19,22 @@ const EUROPE = {
   },
   /* départs : chacun chez soi ; un peuple sans terre connue prend une place libre */
   departs(F, P, n) {
-    const T = EUROPE_T.dep, pris = [], reste = Object.keys(T).filter((k) => !(F || []).includes(k) && FACTIONS[k] && !FACTIONS[k].vieux);
-    for (let i = 0; i < P; i++) { const f = F && T[F[i]] ? F[i] : reste.shift(); pris.push({ x: Math.round(T[f][0] * n), z: Math.round(T[f][1] * n), ile: f === 'angleterre' }); } return pris;
+    const T = EUROPE_T.dep, pris = [], reste = Object.keys(T).filter((k) => !(F || []).includes(k) && FACTIONS[k] && !FACTIONS[k].vieux), doubles = [];
+    for (let i = 0; i < P; i++) { const f = F && T[F[i]] ? F[i] : reste.shift(); if (F && F.indexOf(f) < i && F.includes(f)) { doubles.push([i, f]); pris.push(null); } else pris.push({ x: Math.round(T[f][0] * n), z: Math.round(T[f][1] * n), ile: f === 'angleterre' }); }
+    for (const [i, f] of doubles) pris[i] = EUROPE.voisin(f, pris.filter(Boolean), n); return pris; // en ligne, plusieurs joueurs du même pays
+  },
+  /* autre départ dans un pays déjà pris : sur la même terre, au plus près de la capitale, loin des côtes, des sites et des autres camps ; une île pleine déborde sur le continent */
+  voisin(f, pris, n) {
+    const T = EUROPE_T.dep, hx = T[f][0] * n, hz = T[f][1] * n, m = n >> 1, S = EUROPE.sites(n), autres = Object.keys(T).filter((k) => k !== f && FACTIONS[k] && !FACTIONS[k].vieux), large = n > 384, D = large ? [56, 46, 38] : [30, 26, 22];
+    const places = (g) => { // tous les emplacements possibles sur la terre où se trouve le pays g
+      const vu = new Uint8Array(m * m), q = [Math.floor((T[g][1] * n) / 2) * m + Math.floor((T[g][0] * n) / 2)], C = []; vu[q[0]] = 1;
+      for (let h = 0; h < q.length; h++) { const i = q[h] % m, j = (q[h] - i) / m, x = i * 2 + 1, z = j * 2 + 1, c = EUROPE.cote(x / n, z / n) * (n / EUROPE_T.n); if (h && c < 1.5) continue; const d = MM.hypot(x - hx, z - hz);
+        if (c >= 4 && x > 12 && z > 12 && x < n - 12 && z < n - 12 && S.every((s) => MM.hypot(s.x - x, s.z - z) >= 9)) C.push({ x, z, d, ile: g === 'angleterre', chez: autres.every((k) => MM.hypot(T[k][0] * n - x, T[k][1] * n - z) > d), a: pris.reduce((v, s) => Math.min(v, MM.hypot(s.x - x, s.z - z)), 1e9) });
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = v * m + u; if (u >= 0 && v >= 0 && u < m && v < m && !vu[k]) { vu[k] = 1; q.push(k); } } }
+      return C;
+    };
+    const choix = (C, chez) => { for (const e of D) { let b = null; for (const c of C) if (c.a >= e && (c.chez || !chez) && (!b || c.d < b.d)) b = c; if (b) return b; } return null; };
+    const C = places(f), b = choix(C, true) || choix(C, false) || choix(places('france'), false) || C.reduce((u, c) => (c.a > u.a ? c : u)); return { x: b.x, z: b.z, ile: b.ile };
   },
   sites: (n) => EUROPE_T.sites.map((s) => ({ x: Math.round(s[0] * n) + 0.5, z: Math.round(s[1] * n) + 0.5, ile: !!s[2] })),
   /* hauteur du sol ; near et nearC : distances au camp et au site ancien les plus proches */
