@@ -37,7 +37,7 @@ const T_CAMP = 3; // secondes pour déployer ou replier
 {
   const P = Sim.prototype, place = P.place, train = P.train, tickUnit = P.tickUnit, tickBuilding = P.tickBuilding, order = P.order;
   P.place = function (o, t, i, j, ids) { const d = BUILDINGS[t]; return d.mobile || d.v > (this.o.v || 0) ? null : place.call(this, o, t, i, j, ids); };
-  P.train = function (b, id) { return UNITS[id].v > (this.o.v || 0) || b.repli ? 'no' : train.call(this, b, id); };
+  P.train = function (b, id) { return (UNITS[id].v > (this.o.v || 0) && !(UNITS[id].v === V_SOINS && aSoins(this.o))) || b.repli ? 'no' : train.call(this, b, id); };
   P.order = function (ids, ord, queue) { // un véhicule en cours de déploiement qui reçoit un ordre y renonce ; attaquer, pour un prêtre, c'est convertir
     if (this.o.v >= V_CAMP && ord.k === 'atk') { const pr = ids.filter((i) => { const u = this.units.get(i); return u && UNITS[u.t].foi; }); if (pr.length) { if (convertible(this.get(ord.id))) for (const i of pr) this.give(this.units.get(i), { k: 'converti', id: ord.id }, queue); ids = ids.filter((i) => !pr.includes(i)); if (!ids.length) return; } }
     return order.call(this, ids, ord, queue);
@@ -77,7 +77,8 @@ const T_CAMP = 3; // secondes pour déployer ou replier
   P.tickBuilding = function (b) {
     if (!(this.o.v >= V_CAMP) || b.p < 1) return tickBuilding.call(this, b); const D = BUILDINGS[b.t];
     if (b.repli) { b.repli -= TICK; if (b.repli <= 0) { this.demonte(b); return; } }
-    if (D.soin && (this.tickN + b.id) % 20 === 0) { const [r, h] = D.soin, m = this.players[b.o].mods.heal * (b.t === 'hopital' && this.sansCourant(this.players[b.o]) ? 0.5 : 1); this.near(b.x, b.z, r, (e) => { if (!e.u || e.o !== b.o || e.hp <= 0 || !organique(e)) return; const mx = this.maxHp(e); if (e.hp < mx && MM.hypot(e.x - b.x, e.z - b.z) <= r) { e.hp = Math.min(mx, e.hp + h * m); this.ev.push({ k: 'soigne', x: e.x, z: e.z }); } }); }
+    if (D.soin && D.vehicules && (this.tickN + b.id) % 20 === 0) this.soigneAutour(b, D.soin[0], D.soin[1] * this.players[b.o].mods.heal, D.vehicules); // secours.js
+    else if (D.soin && (this.tickN + b.id) % 20 === 0) { const [r, h] = D.soin, m = this.players[b.o].mods.heal * (b.t === 'hopital' && this.sansCourant(this.players[b.o]) ? 0.5 : 1); this.near(b.x, b.z, r, (e) => { if (!e.u || e.o !== b.o || e.hp <= 0 || !organique(e)) return; const mx = this.maxHp(e); if (e.hp < mx && MM.hypot(e.x - b.x, e.z - b.z) <= r) { e.hp = Math.min(mx, e.hp + h * m); this.ev.push({ k: 'soigne', x: e.x, z: e.z }); } }); }
     return tickBuilding.call(this, b);
   };
 }

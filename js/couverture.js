@@ -2,12 +2,13 @@
    Affichage seulement : rien ici ne change la partie. */
 'use strict';
 const ZONE = { // couleur, voile intérieur, largeur du trait
+  soin: [0x4fe08a, 0.13, 0.26],
   air: [0x2fb4ff, 0.16, 0.26], radar: [0xe4ff3a, 0, 0.14], sol: [0xffa02a, 0.13, 0.24], torp: [0x3df0c8, 0.07, 0.2], pont: [0xdfe6ff, 0.03, 0.4], base: [0x2fb4ff, 0, 0.1], crois: [0xff7a1f, 0.02, 0.4], ennemi: [0xff2f1c, 0.16, 0.26],
 };
 const tireLoin = (d) => d.sol || (d.proj && d.atk && !d.sm && ((d.cls === 'siege' && d.range >= 7) || (d.cls === 'nav' && d.range >= 9)));
 function portees(S, e) { // [genre, rayon] de chaque zone d'une unité ou d'un bâtiment
-  if (!e.u) { const d = BUILDINGS[e.t]; if (d.radar) return e.p >= 1 ? [['radar', d.radar]] : []; if (d.ciel && e.p >= 1) return [['air', S.stats(e).range + e.s / 2]]; return d.atk && e.p >= 1 ? [['sol', S.stats(e).range + e.s / 2]] : []; }
-  const d = UD(e); if (d.ciel) { const r = S.stats(e).range; return e.rd ? [['air', r], ['base', d.range]] : [['air', r]]; }
+  if (!e.u) { const d = BUILDINGS[e.t]; if (d.soin) return e.p >= 1 ? [['soin', d.soin[0]]] : []; if (d.radar) return e.p >= 1 ? [['radar', d.radar]] : []; if (d.ciel && e.p >= 1) return [['air', S.stats(e).range + e.s / 2]]; return d.atk && e.p >= 1 ? [['sol', S.stats(e).range + e.s / 2]] : []; }
+  const d = UD(e); if (d.soin) return [['soin', d.soin[0]]]; if (d.camp === 'tentes') return [['soin', BUILDINGS.tentes.soin[0]]]; if (d.ciel) { const r = S.stats(e).range; return e.rd ? [['air', r], ['base', d.range]] : [['air', r]]; }
   if (d.mis) { const s = S.stats(e); return [['sol', S.portee(e, s, d)], ['torp', s.range], ...(S.croiseur(e) && e.o === S.human && UI.mode?.k === 'crois' ? [['crois', S.rayonCrois()]] : [])]; } if (d.radar) return [['radar', d.radar]]; if (d.nb) return [['pont', S.rayonPont()]]; return tireLoin(d) ? [['sol', S.stats(e).range], ...(S.croiseur(e) && e.o === S.human && UI.mode?.k === 'crois' ? [['crois', S.rayonCrois()]] : [])] : [];
 }
 /* ce qu'il faut montrer pour la sélection : ses zones ; tout le réseau antiaérien si elle en fait partie ; les missiles ennemis repérés si elle vole ou lance des avions */
@@ -19,7 +20,7 @@ function couvertures(S, sel) {
   for (const b of S.blds.values()) { if (ids.has(b.id) || !sa(b)) continue; if (reseau && ami(b)) met(b, 0.45); else if (vole && BUILDINGS[b.t].ciel && S.foe(b.o, H) && S.sees(b.x, b.z)) met(b, 1); }
   return L.sort((a, b) => b.f - a.f).slice(0, 24);
 }
-const texteZone = (S, e) => { if (!e.u) return ''; const d = UD(e), n = (v) => String(Math.round(v * 10) / 10).replace('.', ','); if (d.ciel) return ', couvre ' + n(S.stats(e).range) + ' cases' + (e.rd ? ' grâce au radar (' + n(d.range) + ' sans)' : ' (' + n(d.range * 1.25) + ' près d’un radar)'); if (d.radar) return ', guide les missiles à ' + d.radar + ' cases'; if (d.mis) { const s = S.stats(e); return ', ' + (S.croiseur(e) ? 'portées : ' + S.rayonCrois() + ' au missile de croisière, ' + n(S.portee(e, s, d)) + ' vers la terre, ' + n(s.range) + ' à la torpille' : (d.mis < 9 ? 'canon' : 'missiles') + ' vers la terre : ' + n(S.portee(e, s, d)) + ' cases, torpilles : ' + n(s.range) + ' cases'); } if (d.nb) return ', rayon des avions : ' + S.rayonPont() + ' cases'; return tireLoin(d) ? ', portée ' + n(S.stats(e).range) + ' cases' + (S.croiseur(e) ? ', ' + S.rayonCrois() + ' au missile de croisière' : '') : ''; };
+const texteZone = (S, e) => { if (!e.u) return BUILDINGS[e.t].soin && e.p >= 1 ? ', soigne à ' + BUILDINGS[e.t].soin[0] + ' cases' : ''; const d = UD(e); if (d.soin) return ', soigne à ' + d.soin[0] + ' cases'; if (d.camp === 'tentes') return ', soigne à ' + BUILDINGS.tentes.soin[0] + ' cases une fois déployé'; const n = (v) => String(Math.round(v * 10) / 10).replace('.', ','); if (d.ciel) return ', couvre ' + n(S.stats(e).range) + ' cases' + (e.rd ? ' grâce au radar (' + n(d.range) + ' sans)' : ' (' + n(d.range * 1.25) + ' près d’un radar)'); if (d.radar) return ', guide les missiles à ' + d.radar + ' cases'; if (d.mis) { const s = S.stats(e); return ', ' + (S.croiseur(e) ? 'portées : ' + S.rayonCrois() + ' au missile de croisière, ' + n(S.portee(e, s, d)) + ' vers la terre, ' + n(s.range) + ' à la torpille' : (d.mis < 9 ? 'canon' : 'missiles') + ' vers la terre : ' + n(S.portee(e, s, d)) + ' cases, torpilles : ' + n(s.range) + ' cases'); } if (d.nb) return ', rayon des avions : ' + S.rayonPont() + ' cases'; return tireLoin(d) ? ', portée ' + n(S.stats(e).range) + ' cases' + (S.croiseur(e) ? ', ' + S.rayonCrois() + ' au missile de croisière' : '') : ''; };
 
 Renderer.prototype.zonesTir = function (sel) { // un anneau et un voile léger qui épousent le relief
   const S = this.S, W = S.world, N = 96, P = this.zt && this.zt.sc === this.scene ? this.zt : (this.zt = { sc: this.scene, m: [] }), L = couvertures(S, sel);

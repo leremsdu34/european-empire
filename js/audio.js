@@ -69,7 +69,7 @@ const Snd = {
     if (t === 'abatteuse') return 'abatteuse'; if (t === 'eclaireur') return e > 6 ? 'voiture' : e > 5 ? 'moto' : null; if (t === 'cavalier' || t === 'cuirassier') return e > 5 ? 'char' : D.eng ? 'voiture' : null;
     if (D.eng) return t === 'trebuchet' && e < 7 ? 'char' : 'camion'; if (D.cls === 'siege') return e > 3 ? 'piece' : 'engin'; return null;
   },
-  genre(u) { const D = UD(u), b = this.bruit(u.t, u.e, D); return D.cls === 'nav' ? 'mer' : this.MOTEURS.has(b) ? 'moteur' : D.cls === 'siege' ? 'engin' : D.cls === 'cav' ? 'cheval' : u.t === 'colon' ? 'colon' : D.cls === 'heal' ? 'soin' : D.cls === 'arch' || D.proj ? (u.e > 3 ? 'feu' : 'tir') : 'pied'; },
+  genre(u) { const D = UD(u), b = this.bruit(u.t, u.e, D); return D.cls === 'nav' ? 'mer' : this.MOTEURS.has(b) ? 'moteur' : D.cls === 'siege' ? 'engin' : D.cls === 'cav' || D.attele ? 'cheval' : u.t === 'colon' ? 'colon' : D.cls === 'heal' ? 'soin' : D.cls === 'arch' || D.proj ? (u.e > 3 ? 'feu' : 'tir') : 'pied'; },
   germain(u) { const p = G.S.players[u.o]; return p.f === 'allemagne' && p.era < 3 && ['pied', 'tir', 'colon'].includes(this.genre(u)); }, // paroles en proto-germanique
   choix(L) { // le joueur touche ses unités ou un bâtiment
     if (!this.ctx || !this.on || !L.length) return; const e = L[0], S = G.S; if (e.o !== S.human) return this.play('touche'); this.troupe = null;
@@ -81,7 +81,7 @@ const Snd = {
     const g = this.genre(e), k = q.k, b = this.bruit(e.t, e.e, UD(e)); if (this.MOTEURS.has(b)) this.machine(b, 0.8); else this.un(b || (g === 'cheval' ? 'galop' : 'pas'), 0.85); if (e.t === 'colon' && k !== 'move') this.un('outil', 0.7, { at: 0.1 });
     if (this.germain(e)) this.un(k === 'atk' || k === 'amove' ? 'germain_guerre' : 'germain_oui', 0.9, { at: 0.08 }); else if ((k === 'atk' || k === 'amove') && ['pied', 'tir', 'feu', 'cheval'].includes(g)) { if (L.length > 6) this.play('cri', 0.8, { at: 0.1 }); else this.play('effort', 0.8, { at: 0.08 }); }
   },
-  forme(t, era) { const S = G.S, D = UF(t, era, S.players[S.human].f); this.repond(this.bruit(t, era, D) || (D.cls === 'cav' ? 'cheval' : t === 'colon' ? 'outil' : D.cls === 'heal' ? 'grelot' : era > 3 ? 'fusil_pret' : 'armure'), 0.75); },
+  forme(t, era) { const S = G.S, D = UF(t, era, S.players[S.human].f); this.repond(this.bruit(t, era, D) || (D.cls === 'cav' || D.attele ? 'cheval' : t === 'colon' ? 'outil' : D.cls === 'heal' ? 'grelot' : era > 3 ? 'fusil_pret' : 'armure'), 0.75); },
   /* ---------- la bataille, d'après les événements de la partie ---------- */
   tir(e, S, v, o) {
     const u = S.units.get(e.id) || S.blds.get(e.id), era = u ? S.players[u.o].era : S.players[S.human].era, k = { rock: era > 3 ? 'canon' : 'catapulte', shell: 'canon', rocket: 'roquette', bomb: 'roquette', torpille: 'torpille', feu: 'feu', jav: 'jet', pebble: 'jet', bullet: era > 6 ? 'rafale' : era > 5 ? (Math.random() < 0.3 ? 'rafale' : 'fusil') : era > 4 ? 'fusil' : 'mousquet' }[e.p] || (u && u.u && UD(u).name && /arbal/i.test(UD(u).name) ? 'arbalete' : 'arc'); this.feu += v * 0.6; this.play(k, v, o);

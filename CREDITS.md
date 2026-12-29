@@ -55,5 +55,9 @@ Drapeaux dessinés pour le jeu (js/drapeaux.js) ; avant les drapeaux nationaux, 
 ## Défense sol-air (documentation seulement, modèles 3D originaux)
 Noms et silhouettes des matériels : Spada (https://www.aeronautica.difesa.it/en/2025/07/23/spada/), Spada 2000 et Hawk espagnols (https://armyrecognition.com/archives/archives-land-defense/land-defense-2022/spain-agrees-delivery-to-ukraine-of-aspide-and-hawk-air-defense-missile-systems), canon double de 35 mm autrichien (https://militaeraktuell.at/bundesheer-35-millimeter-fliegerabwehrkanonen/), canons antiaériens (https://en.wikipedia.org/wiki/List_of_anti-aircraft_guns).
 
+## Ambulances militaires (v:39)
+Modèles dessinés pour le jeu ; noms vérifiés dans des titres ou des pages de : armyrecognition.com (Griffon MEDEVAC), army.mod.uk (Land Rover Battlefield Ambulance), shephardmedia.com et difesa.it (VTMM Orso), bundeswehr.de (GTK Boxer Sanitätsdienst), defensa.com (ambulance blindée sur VAMTAC), Wikipédia en anglais « List of equipment of the Hellenic Army » (HMMWV M997A3), doppeladler.com (Dingo 2 d'évacuation des blessés), Wikipédia et kolesa.ru (UAZ-452 sanitaire).
+Croix verte : l'emblème de la Croix-Rouge est protégé.
+
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).

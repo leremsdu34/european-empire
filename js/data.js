@@ -253,12 +253,14 @@ const ALLONGE = [1.2, 1.2, 1.2, 1.2, 1.3, 1.4, 1.5, 1.6];
 const V_CROIS = 28; // missiles de croisière des sous-marins, avion de transport posé où on l'indique (bases.js)
 const V_BASES = 22; // première option de partie des bases aériennes : tarmac, ponts d'envol, missiles du sous-marin (bases.js)
 const V_GARNISON = 25; // première option de partie des ports séparés et des blindés formés dans les bases militaires (garnison.js)
+const V_SOINS = 39; // première option de partie de l'hôpital de campagne élargi et des ambulances (secours.js) ; o.ss : partie solo plus ancienne reprise
+const aSoins = (o) => o.v >= V_SOINS || !!o.ss;
 const V_TERRE = 31; // première option de partie de la base militaire qui forme toute l'armée de terre, et du radar fixe (garnison.js)
 const estPort = (t) => t === 'port' || t === 'portmil';
-let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
-const regime = (o) => { const a = o.v >= V_TERRE ? 6 : o.v >= V_GARNISON ? 5 : o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2, a); } };
+let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
+const regime = (o) => { const a = aSoins(o) ? 7 : o.v >= V_TERRE ? 6 : o.v >= V_GARNISON ? 5 : o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2, a); } };
 /* unité que ce bâtiment sait former dans cette partie : v, première option de partie qui la connaît ; aussi, autres unités formées par le bâtiment */
-const formable = (o, t, b, era = 7) => !!UNITS[t] && (UNITS[t].from === b || !!(BUILDINGS[b].aussi && BUILDINGS[b].aussi.includes(t)) || !!(era > 6 && BUILDINGS[b].blindes && BUILDINGS[b].blindes.includes(t))) && !(UNITS[t].v > (o.v || 0));
+const formable = (o, t, b, era = 7) => !!UNITS[t] && (UNITS[t].from === b || !!(BUILDINGS[b].aussi && BUILDINGS[b].aussi.includes(t)) || !!(era > 6 && BUILDINGS[b].blindes && BUILDINGS[b].blindes.includes(t))) && (!(UNITS[t].v > (o.v || 0)) || (UNITS[t].v === V_SOINS && aSoins(o)));
 const V18 = { // ce que les parties v >= 18 changent aux unités contemporaines ; clé : type, puis peuple s'il est seul concerné
   sousmarin: { desc: 'Touche « Plonger » : sous l’eau, seuls d’autres sous-marins peuvent le repérer, même quand il tire. Torpilles contre les navires, missiles contre les avions et les côtes.' },
   transport_france: { places: 30, desc: 'Grand porte-hélicoptères : emmène 30 places de troupes, blindés compris. Choisis des troupes et touche le navire, puis touche la rive où débarquer.' },
