@@ -129,7 +129,7 @@ Object.defineProperty(Sim.prototype, 'petr', { get() { return !!this.cles && thi
       avant.tickCles.call(this); if (!this.petr) return;
       for (const b of this.blds.values()) {
         const p = this.players[b.o]; if (b.p >= 1 && b.niv) { const v = this.vivresMin(b) / 60; if (v) { p.food += v; p.st.gathered += v; } } if (!BUILDINGS[b.t].mer) continue; const mx = this.maxHp(b);
-        if (b.p < 1) { if (!this.ports(b.o).length) continue; b.p = Math.min(1, b.p + 1 / BUILDINGS[b.t].time); b.hp = Math.min(mx, b.hp + (mx * 0.96) / BUILDINGS[b.t].time); if (b.p >= 0.999) { b.hp = Math.max(b.hp, mx * 0.99); this.finished(b); this.ev.push({ k: 'built', o: b.o, t: b.t, id: b.id, x: b.x, z: b.z }); } } else if (b.hp < mx && this.t - (b.hitT ?? -99) > 20) b.hp = Math.min(mx, b.hp + 4);
+        if (b.p < 1) { if (!this.enChantier(b)) continue; b.p = Math.min(1, b.p + 1 / BUILDINGS[b.t].time); b.hp = Math.min(mx, b.hp + (mx * 0.96) / BUILDINGS[b.t].time); if (b.p >= 0.999) { b.hp = Math.max(b.hp, mx * 0.99); this.finished(b); this.ev.push({ k: 'built', o: b.o, t: b.t, id: b.id, x: b.x, z: b.z }); } } else if (b.hp < mx && this.t - (b.hitT ?? -99) > 20) b.hp = Math.min(mx, b.hp + 4);
       }
       for (const p of this.players) if (p.alive && p.mods.tanker && this.count(p.i, 'port')) { p.petrole += 0.5; p.st.gathered += 0.5; }
     },
@@ -146,7 +146,7 @@ function aiEnergie(S, p, B, work, home, wips, equipe, envoie) {
     const libre = S.world.sites.some((s) => S.sorte(s, me) === 'petrole' && !s.mer && S.connu(s, me) && MM.hypot(s.x - home.x, s.z - home.z) < 60 && !S.world.occ[s.j * S.n + s.i]);
     if (!N('derrick') && !libre) { const c = B.find((b) => b.t === 'comptoir' && b.p >= 1 && !b.q.length); if (!(c && S.techState(p, 'prospection') === 'ok' && S.research(c, 'prospection') === 'ok') && p.tech.prospection !== 1 && S.t > (A.sonde || 0) && !work.some((u) => u.ord.k === 'prospecte')) { const k = (A.sondes = (A.sondes || 0) + 1), a = k * 2.4 + me, r = 10 + (k % 3) * 5, x = clamp(home.x + MM.cos(a) * r, 3, S.n - 3), z = clamp(home.z + MM.sin(a) * r, 3, S.n - 3); if (S.free(x, z, me)) { const u = equipe(x, z, 1)[0]; if (u) { const o = u.ord; S.give(u, { k: 'prospecte', x, z, back: o.k === 'gather' || o.k === 'farm' ? o : null }); A.sonde = S.t + 6; } } } }
     if (N('derrick') && !N('raffinerie') && wips < 3 && assez && spare(S.cost(p, 'b', 'raffinerie'), 1.5)) { const us = equipe(home.x, home.z, 2), b = us.length && aiPlace(S, p, 'raffinerie', home, us.map((u) => u.id)); if (b) { envoie(us, b); wips++; } }
-    if (p.era > 6 && wips < 4 && spare(S.cost(p, 'b', 'plateforme'), 1.2) && N('plateforme') < 2 && N('port')) for (const s of S.world.sites) if (s.mer && S.canPlace('plateforme', me, s.i, s.j)) { S.place(me, 'plateforme', s.i, s.j, null); wips++; break; }
+    if (!S.offMer && p.era > 6 && wips < 4 && spare(S.cost(p, 'b', 'plateforme'), 1.2) && N('plateforme') < 2 && N('port')) for (const s of S.world.sites) if (s.mer && S.canPlace('plateforme', me, s.i, s.j)) { S.place(me, 'plateforme', s.i, s.j, null); wips++; break; }
   }
   // énergie : une roue, un moulin, puis assez de courant
   const el = p.era >= 6 ? S.courant(me) : [0, 0], plante = B.filter((b) => b.t === 'roue'), presse = p.era >= 6 && !plante.some((b) => b.niv >= 6), manque = p.era >= 7 && el[0] > el[1];

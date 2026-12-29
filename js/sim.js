@@ -246,7 +246,7 @@ class Sim {
       case 'depose': this.deposer(u, o, st); break;
       case 'farm': this.farm(u, o, st); break;
       case 'build': this.build(u, o, st); break;
-      case 'prospecte': this.prospecte(u, o, st); break;
+      case 'prospecte': this.prospecte(u, o, st); break; case 'monte': this.monteMer(u, o, st); break;
       case 'garnir': this.garnir(u, o, st); break;
       case 'drop': { const b = this.blds.get(o.id); if (!b || !u.carry) { this.done(u); break; } if (this.approach(u, b, st)) { this.deposit(u); this.done(u); } break; }
     }

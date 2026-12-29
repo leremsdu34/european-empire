@@ -29,7 +29,7 @@ const ORDRES = {
   cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; if (S.fermes) return S.envoieChamp(q, b); S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */
   batir(S, o, t, cells, who, file) { // renvoie le nombre de chantiers ouverts
-    if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
+    if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; if (t === 'plateforme' && S.offMer) return S.monterPlateformes(o, cells.slice(0, 40), miens(S, o, who)); const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
     for (const c of cells.slice(0, 40)) { if (!Array.isArray(c) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) continue; const b = S.place(o, t, c[0], c[1], null); if (b && b.id) { if (q.length && !BUILDINGS[t].mer) S.order(q, { k: 'build', id: b.id }, n > 0 || !!file); n++; } else if (b === 'res') break; } return n;
   },
   former(S, o, id, t) { const b = mien(S, o, id); return b && formable(S.o, t, b.t, S.players[o].era) ? S.train(b, t) : 'no'; },
@@ -39,6 +39,7 @@ const ORDRES = {
     if (!S.petr || S.players[o].era < 5 || !nombre(x) || !nombre(z)) return 'no'; x = clamp(x, 1, S.n - 1); z = clamp(z, 1, S.n - 1); const w = S.world, eau = !!w.water[Math.floor(z) * S.n + Math.floor(x)], L = miens(S, o, ids).filter((u) => (eau ? (S.large ? u.t === 'navpetrole' : estNavire(u) && S.players[o].era >= 6) : u.t === 'colon')), d = (u) => MM.hypot(u.x - x, u.z - z); if (!L.length) return 'no';
     const u = L.reduce((a, b) => (d(b) < d(a) ? b : a)), q = u.ord.k === 'prospecte' ? u.ord.back : u.ord; S.give(u, { k: 'prospecte', x, z, back: q && (q.k === 'gather' || q.k === 'farm' || q.k === 'negoce') ? q : null }); return 'ok';
   },
+  monterMer(S, o, ids, id) { const b = mien(S, o, id), L = miens(S, o, ids).filter((u) => u.t === 'navpetrole'); if (!S.offMer || !b || b.t !== 'plateforme' || b.p >= 1 || !L.length) return 'no'; for (const u of L) { u.next = null; S.set(u, { k: 'monte', id }); } return 'ok'; }, // un pétrolier reprend un chantier en mer
   chercher(S, o, ids) { if (!S.large) return 'no'; let n = 0; for (const u of miens(S, o, ids)) if (u.t === 'navpetrole') { u.next = null; if (S.cherche(u)) n++; } return n ? 'ok' : 'no'; }, // pétroliers : sonder la mer tout seuls
   /* fermes : rattacher ou retirer des villageois */
   affecter(S, o, id, n) { const b = mien(S, o, id); return b && S.fermes && b.t === 'champ' && b.p >= 1 && Number.isInteger(n) && S.appelleChamp(b, clamp(n, 1, PLACES_CHAMP)) ? 'ok' : 'no'; },

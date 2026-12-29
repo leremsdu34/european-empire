@@ -13,16 +13,30 @@ function petrolier7(g, S, f, e) { // long pont bas couvert de tuyaux, château �
   for (const s of [-1, 1]) g.limb(s * 0.3, y(0.6), 0.56, s * 0.34, y(0.6) + 0.42, 0.86, 0.02, 0.014, 0xc23b2a, { m: 'steel', seg: 4 }); // grues de tuyaux
   n.equipage([[0.3, -0.5], [-0.3, 0.95]], [0xd9702a, 0xd9702a]); n.pavillon(-L / 2 + 0.04, 0.64, f, e, 1.1); n.flamme(zA, y(zA) + 0.8, 0.36); return n;
 }
-const finDuLarge = (S, zone) => (S.world.sites.some((s) => s.mer && S.world.nzoneAt(s.x, s.z) === zone) ? 'Tous les gisements de cette mer sont trouvés. Monte tes plateformes depuis le port' : 'Pas de pétrole dans cette mer. Essaie un port sur une autre rive');
+const petroliers = (S) => [...S.units.values()].filter((u) => u.o === S.human && u.t === 'navpetrole');
+const finDuLarge = (S, zone) => (S.world.sites.some((s) => s.mer && S.world.nzoneAt(s.x, s.z) === zone) ? 'Tous les gisements de cette mer sont trouvés. Envoie un pétrolier y monter tes plateformes' : 'Pas de pétrole dans cette mer. Essaie un port sur une autre rive');
 {
   const U = UI, avant = U.actions; const evt = Renderer.prototype.event;
   const son = U.sondage; U.sondage = function (e) { if (e.seul && !e.n) return; return son.call(this, e); }; // un pétrolier qui cherche seul ne parle que s'il trouve
   U.actions = function (E) {
     let a = avant.call(this, E); const S = this.S, p = this.me, e = E[0]; if (!e || !S.petr) return a; if (!S.large || !S.aDuLarge()) return a.filter((q) => q.id !== 'unavpetrole');
     if (e.u) { const M = E.filter((u) => u.o === S.human); if (!M.length || !M.every(estNavire)) return a; a = a.filter((q) => q.id !== 'sonde'); if (!M.every((u) => u.t === 'navpetrole')) return a;
-      const zone = S.world.nzoneAt(e.x, e.z), plus = !S.resteAuLarge(S.human, zone), seul = M.some((u) => u.ord.k === 'prospecte' && u.ord.seul); if (!plus) a.unshift({ id: 'chercher', svg: 'petrole', label: 'Chercher seul', on: seul, hot: !seul, name: 'Chercher seul', desc: 'Le pétrolier sonde la mer de proche en proche, jusqu’à trouver tous les gisements au large.', fn: () => { const r = G.fait('chercher', M.map((u) => u.id)) ?? 'ok'; if (r === 'ok') { Snd.play('order'); this.toast('Le pétrolier cherche au large', 'non'); } this.sig = ''; this.panel(); } }, { ...this.boutonSonde(M, 1), label: 'Sonder ici', hot: false, desc: 'Touche ensuite la mer : le pétrolier va sonder cet endroit et montre les gisements proches.' }); return a; }
-    if (e.t === 'port' && e.o === S.human && p.era >= 7 && e.p >= 1 && !S.resteAuLarge(S.human, S.zonePort(e))) { const m = finDuLarge(S, S.zonePort(e)); for (const x of a) if ((x.id === 'unavpetrole' || x.id === 'toffshore') && !x.off) x.off = m; }
+      const zone = S.world.nzoneAt(e.x, e.z), plus = !S.resteAuLarge(S.human, zone), seul = M.some((u) => u.ord.k === 'prospecte' && u.ord.seul); if (!plus) a.unshift({ id: 'chercher', svg: 'petrole', label: 'Chercher seul', on: seul, hot: !seul, name: 'Chercher seul', desc: 'Le pétrolier sonde la mer de proche en proche, jusqu’à trouver tous les gisements au large.', fn: () => { const r = G.fait('chercher', M.map((u) => u.id)) ?? 'ok'; if (r === 'ok') { Snd.play('order'); this.toast('Le pétrolier cherche au large', 'non'); } this.sig = ''; this.panel(); } }, { ...this.boutonSonde(M, 1), label: 'Sonder ici', hot: false, desc: 'Touche ensuite la mer : le pétrolier va sonder cet endroit et montre les gisements proches.' }); if (S.offMer) { const f = this.fiche('plateforme'), l = S.sitesLibres(S.human, zone).length; f.off = f.off === 'Il faut un port' ? false : f.off; if (!l && !f.off) f.off = 'Aucun gisement libre découvert dans cette mer'; f.hot = l > 0; f.nb = l || undefined; a.unshift(f); } return a; }
+    if (S.offMer && (e.t === 'port' || e.t === 'plateforme')) a = a.filter((q) => q.id !== 'bplateforme');
+    if (S.offMer && e.t === 'plateforme' && e.o === S.human && e.p < 1) { const L = petroliers(S); a.unshift({ id: 'chantier' + L.length, img: G.R.icons.u_navpetrole, label: 'Appeler un pétrolier', hot: !S.enChantier(e), off: !L.length && 'Forme d’abord un pétrolier au port', name: 'Appeler un pétrolier', desc: 'Le pétrolier le plus proche vient monter la plateforme.', fn: () => { const u = L.sort((x, y) => Math.hypot(x.x - e.x, x.z - e.z) - Math.hypot(y.x - e.x, y.z - e.z))[0]; if ((G.fait('monterMer', [u.id], e.id) ?? 'ok') === 'ok') { Snd.play('order'); this.toast('Un pétrolier part monter la plateforme', 'non'); } } }); return a; }
+    if (e.t === 'port' && e.o === S.human && p.era >= 7 && e.p >= 1 && !S.resteAuLarge(S.human, S.zonePort(e)) && !(S.offMer && S.sitesLibres(S.human, S.zonePort(e)).length)) { const m = finDuLarge(S, S.zonePort(e)); for (const x of a) if ((x.id === 'unavpetrole' || x.id === 'toffshore') && !x.off) x.off = m; }
     if (e.t === 'port' && e.o === S.human && p.tech.offshore !== 2) { const q = a.find((x) => x.id === 'unavpetrole'); if (q && !q.off) q.off = p.tech.offshore === 1 ? 'Recherche « Prospection en mer » en cours' : 'Recherche d’abord « Prospection en mer » dans ce port'; } return a;
+  };
+  const commence = U.startPlace, touche = U.tap;
+  U.startPlace = function (t) { // la plateforme se pose depuis un pétrolier
+    const S = this.S; if (t !== 'plateforme' || !S.offMer) return commence.call(this, t); if (!this.mine().some((u) => u.t === 'navpetrole')) { this.finPose(); this.toast('Choisis un pétrolier : lui seul monte les plateformes', 'bad'); Snd.play('no'); return; }
+    const r = commence.call(this, t); if (this.mode?.k === 'place') { this.mode.txt = 'Le pétrolier ira sur place et la montera'; this.ghost(); } return r;
+  };
+  U.tap = function (x, y, dbl, right) { // pétrolier choisi : toucher un gisement libre ou un chantier
+    const S = this.S, M = this.mine(); if (S.offMer && !this.mode && M.length && M.every((u) => u.t === 'navpetrole')) {
+      const h = G.R.pick(x, y, right === undefined ? 32 : 18), e = h.e; if (e && !e.u && e.t === 'plateforme' && e.o === S.human && e.p < 1) { G.fait('monterMer', M.map((u) => u.id), e.id); G.R.marks.push({ x: e.x, z: e.z, c: 0x57e0c8, t: 0 }); Snd.play('order'); return; }
+      if (!e) { const g = G.R.ground3(x, y), s = S.world.siteEn(Math.floor(g.x), Math.floor(g.z)); if (s && s.mer && S.connu(s) && !S.world.occ[s.j * S.n + s.i]) { this.startPlace('plateforme'); if (this.mode?.k === 'place') { this.mode.cells = [{ i: s.i, j: s.j }]; this.ghost(); } return; } }
+    } return touche.call(this, x, y, dbl, right);
   };
   Renderer.prototype.event = function (e) {
     if (e.k === 'finlarge' && e.o === this.S.human && (typeof G === 'undefined' || G.state === 'play')) UI.toast(e.reste ? 'Toute la mer accessible est sondée' : finDuLarge(this.S, this.S.world.nzoneAt(e.x, e.z)), 'good', e); return evt.call(this, e);
