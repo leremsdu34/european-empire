@@ -253,6 +253,7 @@ const UI = {
   },
   pause() {
     if (G.net) return this.pauseLigne();
+    if (this.S.o.essai) return this.pauseEssai();
     const mn = (t) => Math.floor(t / 60) + ' min', b = this.modal('<div class="pau"><div><h2>Pause</h2>' + this.ligne('Difficulté', 'data-k="diff"', Object.entries(DIFF).map(([v, q]) => [v, q.name]), this.S.o.diff) + this.options() + '</div><div class="act"><button class="btn go" data-r>Reprendre</button><button class="btn" data-g>Règles</button><button class="btn" data-co>Couleurs</button><button class="btn" data-h>Comment jouer</button><button class="btn" data-re>Recommencer</button><button class="btn" data-q>Sauvegarder et quitter</button><button class="btn" data-qs>Quitter sans sauvegarder</button></div></div>', () => this.close());
     b.onclick = (e) => {
       const t = e.target.closest('button'), d = t && t.dataset; if (!t) return; if (d.k === 'diff') { this.S.setDiff(d.v); G.cfg.diff = d.v; G.store('cfg', G.cfg); G.save(); return this.pause(); } if (this.option(t)) { if (!('full' in d)) this.pause(); return; }
@@ -260,6 +261,10 @@ const UI = {
       if ('re' in d) this.confirm('Recommencer la partie', 'Même carte, mêmes rivaux et mêmes règles, depuis le début. Les ' + mn(this.S.t) + ' déjà jouées seront perdues.', 'Recommencer', () => G.recommence(), () => this.pause());
       if ('qs' in d) this.confirm('Quitter sans sauvegarder', G.avant ? 'Tu retrouveras la partie telle qu’elle était à ' + mn(G.avant.t) + '.' : 'Cette partie ne sera pas gardée.', 'Quitter', () => G.abandonne(), () => this.pause());
     };
+  },
+  pauseEssai() { // terrain d'essai : ni règles ni sauvegarde
+    const o = this.S.o, b = this.modal('<div class="pau"><div><h2>Pause</h2>' + this.ligne('L’ennemi riposte', 'data-k="rip"', [[1, 'Oui'], [0, 'Non']], o.rip) + this.options() + '</div><div class="act"><button class="btn go" data-r>Reprendre</button><button class="btn" data-re>Tout remettre à neuf</button><button class="btn" data-co>Couleurs</button><button class="btn" data-h>Comment jouer</button><button class="btn" data-q>Quitter l’essai</button></div></div>', () => this.close());
+    b.onclick = (e) => { const t = e.target.closest('button'), d = t && t.dataset; if (!t) return; if (d.k === 'rip') { o.rip = G.cfg.essai.rip = +d.v; G.store('cfg', G.cfg); return this.pause(); } if (this.option(t)) { if (!('full' in d)) this.pause(); return; } if ('r' in d) this.close(); if ('re' in d) { this.close(); G.essai(); } if ('co' in d) this.teintes(); if ('h' in d) this.how(() => this.pause()); if ('q' in d) { this.close(); G.abandonne(); } };
   },
   pauseLigne() { // en ligne, ce menu n'arrête rien : la pause se demande pour tout le monde
     const N = G.net, b = this.modal('<div class="pau"><div><h2>Partie en ligne</h2><p class="sm">La partie continue pendant que ce menu est ouvert.</p>' + this.options() + '</div><div class="act"><button class="btn go" data-r>Reprendre</button><button class="btn" data-pa>' + (N.pause >= 0 ? 'Relancer pour tous' : 'Pause pour tous') + '</button><button class="btn" data-ec>Message aux joueurs</button><button class="btn" data-h>Comment jouer</button><button class="btn war" data-q>Quitter la partie</button></div></div>', () => this.close());

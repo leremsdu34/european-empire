@@ -56,6 +56,7 @@ class World {
       this.cairns.push({ x: Math.round(c + MM.cos(a) * r) + 0.5, z: Math.round(c + MM.sin(a) * r) + 0.5 });
     }
     if (M.europe) { this.starts = EUROPE.departs(o.factions, P, n); this.cairns = EUROPE.sites(n); }
+    if (M.essai) { this.starts = ESSAI.camps(n); this.cairns = ESSAI.colline(n); }
     const near = (x, z) => { let d = 99; for (const s of this.starts) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; };
     const nearC = (x, z) => { let d = 99; for (const s of this.cairns) d = Math.min(d, MM.hypot(x - s.x, z - s.z)); return d; };
     // rivière sinueuse coupant la carte entre les camps, avec des gués
@@ -63,6 +64,7 @@ class World {
     const river = (x, z) => { if (!riv) return 0; const X = x - c, Z = z - c, u = X * MM.cos(riv.a) + Z * MM.sin(riv.a), v = -X * MM.sin(riv.a) + Z * MM.cos(riv.a) + MM.sin(u / 8.5 + riv.ph) * 3.6 + MM.sin(u / 4 + riv.ph) * 0.9 + (P === 3 ? 3 : 0), ford = Math.min(...riv.g.map((g) => Math.abs(u - g))); return smooth(3.5, 1.7, Math.abs(v)) * (0.24 + 0.76 * smooth(1.6, 3.6, ford)); };
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
       if (M.europe) { this.h[j * (n + 1) + i] = EUROPE.sol(i, j, n, nz, nh, near(i, j), nearC(i, j)); continue; }
+      if (M.essai) { this.h[j * (n + 1) + i] = ESSAI.sol(i, j, n, nz); continue; }
       const w = nz(i / 13, j / 13), hill = MM.pow(nh(i / 15 + 20, j / 15), 2.2) * 5.2 * M.hills;
       let h = 0.35 + hill;
       const free = Math.min(smooth(9, 15, near(i, j)), smooth(3, 6, nearC(i, j)));
