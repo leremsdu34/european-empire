@@ -43,5 +43,5 @@ const V_ANCIENS = 33, GARDE_SITE = 3.2, TOUR_SITE = 7, REPIT_SITE = 300; // rép
 function texteSite(S, c, i) {
   if (c.o < 0) return 'Site ancien : tiens-le avec des soldats, il rapporte de l’or'; if (c.o === i) return S.siteGarde(c) ? 'Ton site ancien, bien gardé' : 'Ton site ancien, sans protection : ' + (S.anciens ? 'laisse un soldat dessus, sinon un voisin peut le prendre' : 'laisse un soldat dessus');
   const nom = 'Site ancien tenu par : ' + stateName(S.players[c.o]); if (!S.anciens || S.foe(c.o, i)) return nom; if (S.rel[i][c.o] === 2) return nom + ', ton allié';
-  if (S.enPaix()) return nom + '. Imprenable pendant la paix de départ'; return nom + (S.siteGarde(c) ? '. Protégé par des soldats ou une tour proche : tu ne peux pas le prendre en paix' : '. Sans protection : tes soldats peuvent le prendre sans déclarer la guerre');
+  if (S.enPaix()) return nom + '. Imprenable pendant la paix de départ'; return nom + (S.siteGarde(c) ? '. Protégé par des soldats ou une tour proche : ' + (S.heurtsOk ? 'touche ses gardes pour lancer une escarmouche, puis occupe le site' : 'tu ne peux pas le prendre en paix') : '. Sans protection : tes soldats peuvent le prendre sans déclarer la guerre');
 }

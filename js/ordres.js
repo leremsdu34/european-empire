@@ -10,8 +10,9 @@ const ORDRES = {
   aller(S, o, ids, ord, file) {
     const q = miens(S, o, ids).map((u) => u.id); if (!q.length || !ord || !BUTS[ord.k]) return; const c = { k: ord.k };
     if (ord.k === 'move' || ord.k === 'amove' || ord.k === 'depose') { if (!nombre(ord.x) || !nombre(ord.z)) return; c.x = clamp(ord.x, 0.5, S.n - 0.5); c.z = clamp(ord.z, 0.5, S.n - 0.5); } else { if (!Number.isInteger(ord.id)) return; c.id = ord.id; if (ord.k === 'gather') { const r = S.world.res[ord.id]; if (!r) return; c.kind = r.kind; } }
-    if (ord.k === 'atk') { const e = S.get(c.id); if (!e || !S.foe(e.o, o)) return; } S.order(q, c, !!file);
+    if (ord.k === 'atk') { const e = S.get(c.id); if (!e || !S.hostile(o, e)) return; } S.order(q, c, !!file);
   },
+  escarmouche(S, o, ids, id) { return Array.isArray(ids) && Number.isInteger(id) ? S.escarmouche(o, miens(S, o, ids).map((u) => u.id), id) : 0; }, // heurts.js
   halte(S, o, ids) { miens(S, o, ids).forEach((u) => { u.ms = null; S.give(u, { k: 'idle' }); }); },
   /* porte-avions : envoyer les avions vers un ennemi ou un lieu, les rappeler */
   envoler(S, o, ids, x, z, id) { if (!nombre(x) || !nombre(z)) return; const e = id && S.get(id), ms = e && S.foe(e.o, o) ? { k: 'atk', id: e.id } : { k: 'zone', x: clamp(x, 1, S.n - 1), z: clamp(z, 1, S.n - 1) }; miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb) S.mission(v, { ...ms }); }); },
