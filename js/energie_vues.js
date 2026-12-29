@@ -136,7 +136,7 @@ function effetEtape(t, e) { const q = ETAPES[t][e]; return (q[2] ? 'Donne ' + pa
     siteVu(g) { const s = avant.siteVu.call(this, g); return s && this.S.connu(s) && !s.mer ? s : null; },
     siteProche(cle, g, max = 1e9) { if (this.mode?.t !== 'plateforme') return avant.siteProche.call(this, cle, g, max); let b = null, bd = max; for (const s of this.S.world.sites) if (s.mer) { const d = Math.hypot(s.x - g.x, s.z - g.z); if (d < bd && this.peut('plateforme', s.i, s.j)) { bd = d; b = s; } } return b; },
     startPlace(t) {
-      const S = this.S, non = (m) => { this.finPose(); this.toast(m, 'bad'); Snd.play('no'); }; if (S.petr && S.can(this.me, S.cost(this.me, 'b', t))) { const L = S.world.sites.filter((s) => s.cle === 'petrole' && S.connu(s) && !S.world.occ[s.j * S.n + s.i]);
+      const S = this.S, non = (m) => { this.finPose(); this.toast(m, 'bad'); Snd.play('no'); }; if (S.petr && S.can(this.me, S.cost(this.me, 'b', t))) { const L = S.world.sites.filter((s) => S.sorte(s) === 'petrole' && S.connu(s) && !S.world.occ[s.j * S.n + s.i]);
         if (t === 'derrick' && !L.some((s) => !s.mer)) return non('Aucun gisement découvert : touche « Prospecter », ou achète du pétrole au marché'); if (t === 'plateforme') { const M = L.filter((s) => s.mer); if (!M.length) return non('Aucun gisement en mer découvert : fais prospecter un navire, ou recherche « Imagerie en 3D » au comptoir'); if (!M.some((s) => this.peut(t, s.i, s.j))) return non('Il faut un port sur la même mer que le gisement, et aucun navire au-dessus'); } }
       const r = avant.startPlace.call(this, t); if (t === 'plateforme' && this.mode?.k === 'place') { this.mode.txt = 'Ton port remorque la plateforme et la monte seul'; this.ghost(); } return r;
     },

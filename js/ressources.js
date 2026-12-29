@@ -94,7 +94,7 @@ function aiCles(S, p, B, work, home, wips) {
   for (const [k, q] of besoin) {
     const t = MINE[k], n = B.filter((b) => b.t === t).length;
     if (n < q && wips < 4 && work.length >= Math.min(8, DIFF[S.o.diff].workers[p.era]) && S.can(p, S.cost(p, 'b', t))) {
-      let best = null, bd = n ? 34 : 60; for (const s of S.world.sites) { if (s.cle !== k) continue; const d = MM.hypot(s.x - home.x, s.z - home.z); if (d >= bd || !S.canPlace(t, me, s.i, s.j)) continue; let sur = true; for (const e of S.blds.values()) if (e.o !== me && MM.hypot(e.x - s.x, e.z - s.z) < 10) { sur = false; break; } if (sur) { bd = d; best = s; } }
+      let best = null, bd = n ? 34 : 60; for (const s of S.world.sites) { if (S.sorte(s, me) !== k) continue; const d = MM.hypot(s.x - home.x, s.z - home.z); if (d >= bd || !S.canPlace(t, me, s.i, s.j)) continue; let sur = true; for (const e of S.blds.values()) if (e.o !== me && MM.hypot(e.x - s.x, e.z - s.z) < 10) { sur = false; break; } if (sur) { bd = d; best = s; } }
       if (best) { const us = equipe(best.x, best.z, 2), b = us.length && S.place(me, t, best.i, best.j, null); if (b && b.id) { envoie(us, b); wips++; } }
     }
     const s1 = suite.includes(k), faut = s1 ? PASSAGE[p.era + 1][k] : 40; if (p[k] < faut && p.gold > (s1 && !n ? 180 : 650) && S.count(me, 'marche')) S.trade(me, k, true);
