@@ -52,5 +52,8 @@ Dessinés pour le jeu d'après les emblèmes historiques de chaque époque (js/b
 # Drapeaux et monuments des dirigeants (29/12/2026)
 Drapeaux dessinés pour le jeu (js/drapeaux.js) ; avant les drapeaux nationaux, bannière à l'emblème de l'époque. Les 38 monuments (films/m_*.webp) sont modelés et calculés pour ce jeu avec Blender (outils/monuments) : aucune photo ni aucun modèle repris. Formes simplifiées.
 
+## Défense sol-air (documentation seulement, modèles 3D originaux)
+Noms et silhouettes des matériels : Spada (https://www.aeronautica.difesa.it/en/2025/07/23/spada/), Spada 2000 et Hawk espagnols (https://armyrecognition.com/archives/archives-land-defense/land-defense-2022/spain-agrees-delivery-to-ukraine-of-aspide-and-hawk-air-defense-missile-systems), canon double de 35 mm autrichien (https://militaeraktuell.at/bundesheer-35-millimeter-fliegerabwehrkanonen/), canons antiaériens (https://en.wikipedia.org/wiki/List_of_anti-aircraft_guns).
+
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).

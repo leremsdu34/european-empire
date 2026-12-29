@@ -42,6 +42,7 @@ const ARMES = {
   drone:      [1.8, 2, 4.5, 3.5, 3.5, 2.4, 0.9, 1.8, 1.3, 0.7, 0, 0],
   chasse:     [1.5, 1.7, 4, 3.4, 4, 4, 2.4, 3.2, 2.5, 1.7, 4.4, 4.8],
   antiair:    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3.9, 3.9],
+  dcafixe:    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.4, 2.6],
   dca:        [1.4, 1.5, 1.6, 0.5, 1.5, 1, 0.4, 1, 0.5, 0.2, 1.7, 2],
   batterie:   [1.4, 1.6, 2.6, 2, 2, 2, 1, 1.4, 0.8, 0.4, 3.4, 3.6],
 };
@@ -61,7 +62,7 @@ function armeUnite(d) {
   else a = t === 'lancier' ? 'grenade' : p === 'arrow' ? 'fleche' : 'javeline';
   _arme.set(d, a); return a;
 }
-const armeBat = (b, era) => (DEFENSE_AIR.includes(b.t) && era > 5 ? (era > 6 ? 'batterie' : 'dca') : era < 4 ? 'fleche' : era > 6 ? 'debord' : 'balle');
+const armeBat = (b, era) => (b.t === 'solair' ? (era > 6 ? 'antiair' : 'dcafixe') : DEFENSE_AIR.includes(b.t) && era > 5 ? (era > 6 ? 'batterie' : 'dca') : era < 4 ? 'fleche' : era > 6 ? 'debord' : 'balle');
 function armeDe(S, u, pj) { // pj : ce qui est tiré ; un sous-marin a deux armes
   if (!u.u) return armeBat(u, S.players[u.o].era); const d = UD(u); return d.mis && pj !== 'torpille' ? 'croisiere' : armeUnite(d);
 }
