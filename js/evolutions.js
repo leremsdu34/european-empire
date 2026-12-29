@@ -2,8 +2,11 @@
    Chaque bâtiment militaire a deux ou trois paliers, dans l'ordre. Une évolution ne touche que la famille formée par ce bâtiment.
    Actif dans les parties v >= 18 ; les plus anciennes gardent leurs règles. À charger après sim, ressources et moderne. */
 'use strict';
+const V_REVUE = 43; // première option de partie où les navires du port militaire profitent des savoirs navals, où les tirs à zone d'effet touchent les bâtiments dans une escarmouche et où l'on ne soigne que des êtres vivants ; o.sx : partie solo plus ancienne reprise
 const FAMILLE = { armes: 'inf', tir: 'inf', haras: 'bli', siege: 'art', aerodrome: 'air', port: 'nav' }; // bâtiment qui forme l'unité : famille
-const familleDe = (t) => (t === 'avionpont' ? 'air' : FAMILLE[UNITS[t].from] || '');
+const familleDe = (t, revu) => (t === 'avionpont' ? 'air' : FAMILLE[UNITS[t].from] || (revu && UNITS[t].from === 'portmil' ? 'nav' : ''));
+Object.defineProperty(Sim.prototype, 'revu', { get() { return this.o.v >= V_REVUE || !!this.o.sx; } });
+{ const f = Sim.load; Sim.load = function (...a) { const S = f.apply(this, a); if (S && S.o.v < V_REVUE) S.o.sx = 1; return S; }; } // sauvegardes solo
 /* effets par famille : famille + Atk, Vie, Vit multiplient ; + Por, Arm ajoutent */
 const evo = (name, at, req, cost, time, fx, desc) => ({ name, at, era: 7, req, cost, time, evol: 1, neuf: 1, fx: fx.map(([k, v]) => [k, v, /Por|Arm|^armor$|^melee$|^pierce$|^bldAtk$|^carry$/.test(k) ? 'add' : 'mul']), desc });
 Object.assign(TECHS, {
@@ -34,9 +37,9 @@ Object.defineProperty(Sim.prototype, 'evol', { get() { return !!this.cles && thi
   const P = Sim.prototype, etat = P.techState, stats = P.stats, vie = P.maxHp, effet = P.applyFx, NEUTRE = { Atk: 1, Vie: 1, Vit: 1, Por: 0, Arm: 0 }, r1 = (v) => Math.round(v * 10) / 10;
   P.techState = function (p, id) { return TECHS[id].evol && !this.evol ? 'hidden' : etat.call(this, p, id); };
   P.applyFx = function (p, fx) { for (const [k] of fx) if (p.mods[k] === undefined) p.mods[k] = NEUTRE[k.slice(3)]; return effet.call(this, p, fx); };
-  P.maxHp = function (e) { const h = vie.call(this, e); if (!e.u || !this.evol) return h; const v = this.players[e.o].mods[familleDe(e.t) + 'Vie']; return v ? Math.round(h * v) : h; };
+  P.maxHp = function (e) { const h = vie.call(this, e); if (!e.u || !this.evol) return h; const v = this.players[e.o].mods[familleDe(e.t, this.revu) + 'Vie']; return v ? Math.round(h * v) : h; };
   P.stats = function (e) {
-    const s = stats.call(this, e); if (!e.u || !this.evol) return s; const m = this.players[e.o].mods, f = familleDe(e.t); if (!f) return s;
+    const s = stats.call(this, e); if (!e.u || !this.evol) return s; const m = this.players[e.o].mods, f = familleDe(e.t, this.revu); if (!f) return s;
     if (m[f + 'Atk'] && s.atk) s.atk = r1(s.atk * m[f + 'Atk']); if (m[f + 'Por'] && s.atk && UNITS[e.t].range >= 0 && s.range >= 2.5) s.range += m[f + 'Por'];
     if (m[f + 'Arm']) s.arm = s.arm.map((a) => a + m[f + 'Arm']); if (m[f + 'Vit']) s.speed *= m[f + 'Vit']; return s;
   };

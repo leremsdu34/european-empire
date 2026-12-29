@@ -47,8 +47,8 @@ const V_FACILE = 41, PRES_CENTRE = 20, PAYS_PETROLE = 32, GIS_MAX = 6; const V_M
         }
       } return null;
     },
-    degage(i, j) { const w = this.world; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = w.resAt[(j + b) * w.n + i + a]; if (k) { const r = w.res[k]; w.removeRes(r); this.ev.push({ k: 'deplete', r, x: r.x, z: r.z }); } } },
-    revele(i, j) { this.degage(i, j); return this.nouveauGisement(i, j); },
+    deblaie(i, j) { const w = this.world; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = w.resAt[(j + b) * w.n + i + a]; if (k) { const r = w.res[k]; w.removeRes(r); this.ev.push({ k: 'deplete', r, x: r.x, z: r.z }); } } },
+    revele(i, j) { this.deblaie(i, j); return this.nouveauGisement(i, j); },
     aMoi(s, o) { const b = this.blds.get(this.world.occ[s.j * this.world.n + s.i]); return !b || (b.o === o && !!BUILDINGS[b.t].cle); }, // libre, ou déjà exploité par ce peuple
     petroleDe(o, R = PAYS_PETROLE) { const C = this.centres(o); return this.world.sites.filter((s) => !s.mer && this.sorte(s, o) === 'petrole' && C.some((h) => MM.hypot(s.x - h.x, s.z - h.z) < R)); },
     acquis(p) { // la ville déjà bâtie d'un départ avancé ne doit pas enfermer ses habitants : on retire le bâtiment qui bouche le passage

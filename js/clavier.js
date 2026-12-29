@@ -46,7 +46,7 @@ Object.assign(UI, {
     if (ctrl) { if (k === 'a') { e.preventDefault(); $('b-army').click(); } return; }
     if (k === 'escape') { if (this.mode) this.endPlace(false); else if (this.fam) this.ouvre(''); else if (this.sel.size) this.setSel([]); else this.pause(); return; }
     if (k === 'enter' && this.mode?.k === 'place') { e.preventDefault(); this.endPlace(true, e.shiftKey); return; }
-    if (k === 'tab') { e.preventDefault(); if (!$('tabs').hidden) { this.tab = (this.tab + (e.shiftKey ? 2 : 1)) % 3; this.sig = ''; $('cmd').scrollLeft = 0; this.panel(); } return; }
+    if (k === 'tab') { e.preventDefault(); if (!$('tabs').hidden) { const T = [...$('tabs').children], i = T.findIndex((b) => b.className === 'on'); (T[(i + (e.shiftKey ? T.length - 1 : 1)) % T.length] || T[0]).click(); } return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); this.bin(); return; }
     if (k === 'pageup' || k === 'pagedown') { G.R.view.d *= k === 'pageup' ? 0.88 : 1.14; e.preventDefault(); return; }
     this.apprend(e); const i = GRILLE.indexOf(c); if (i >= 0) { if (!e.repeat && !$('panel').hidden && this.acts[i]) { this.fois = e.shiftKey ? 5 : 1; this.act(i); this.fois = 1; const b = $('cmd').children[i]; if (b) { b.classList.add('vif'); setTimeout(() => b.classList.remove('vif'), 130); } } return; }

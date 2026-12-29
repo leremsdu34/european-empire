@@ -114,11 +114,11 @@ const TECHS = {
   tocsin: { name: 'Milice', at: 'halle', era: 0, cost: { food: 60 }, time: 20, fx: [['workAtk', 3, 'add'], ['workHp', 15, 'add']], desc: 'Villageois : +3 d’attaque, +15 de vie.' },
   charrue: { name: 'Charrue', at: 'grenier', era: 1, cost: { food: 75, wood: 75 }, time: 25, fx: [['farmFood', 120, 'add'], ['g_food', 1.12, 'mul']], desc: 'Champs : +120 vivres, récolte +12 %.' },
   assolement: { name: 'Assolement', at: 'grenier', era: 3, req: 'charrue', cost: { food: 150, wood: 150 }, time: 35, fx: [['farmFood', 180, 'add'], ['g_food', 1.15, 'mul']], desc: 'Champs : +180 vivres, récolte +15 %.' },
-  haches: { name: 'Haches trempées', at: 'scierie', era: 0, cost: { food: 100, wood: 50 }, time: 25, fx: [['g_wood', 1.2, 'mul']], desc: 'Coupe du bois +20 %.' },
+  haches: { name: 'Haches affûtées', at: 'scierie', era: 0, cost: { food: 100, wood: 50 }, time: 25, fx: [['g_wood', 1.2, 'mul']], desc: 'Coupe du bois +20 %.' },
   scies: { name: 'Grandes scies', at: 'scierie', era: 2, req: 'haches', cost: { food: 150, wood: 100 }, time: 35, fx: [['g_wood', 1.2, 'mul']], desc: 'Coupe du bois +20 %.' },
-  pics: { name: 'Pics d’acier', at: 'comptoir', era: 1, cost: { food: 120, wood: 80 }, time: 30, fx: [['g_gold', 1.18, 'mul'], ['g_stone', 1.18, 'mul']], desc: 'Or et pierre +18 %.' },
+  pics: { name: 'Pics renforcés', at: 'comptoir', era: 1, cost: { food: 120, wood: 80 }, time: 30, fx: [['g_gold', 1.18, 'mul'], ['g_stone', 1.18, 'mul']], desc: 'Or et pierre +18 %.' },
   galeries: { name: 'Galeries', at: 'comptoir', era: 4, req: 'pics', cost: { food: 200, wood: 150 }, time: 40, fx: [['g_gold', 1.18, 'mul'], ['g_stone', 1.18, 'mul']], desc: 'Or et pierre +18 %.' },
-  lames1: { name: 'Armes trempées', at: 'forge', era: 1, cost: { food: 140, gold: 40 }, time: 30, fx: [['melee', 1, 'add']], desc: 'Mêlée : +1 d’attaque.' },
+  lames1: { name: 'Lames durcies', at: 'forge', era: 1, cost: { food: 140, gold: 40 }, time: 30, fx: [['melee', 1, 'add']], desc: 'Mêlée : +1 d’attaque.' },
   lames2: { name: 'Armes affûtées', at: 'forge', era: 3, req: 'lames1', cost: { food: 220, gold: 120 }, time: 45, fx: [['melee', 2, 'add']], desc: 'Mêlée : +2 d’attaque.' },
   lames3: { name: 'Armes de précision', at: 'forge', era: 5, req: 'lames2', cost: { food: 300, gold: 220 }, time: 60, fx: [['melee', 3, 'add']], desc: 'Mêlée : +3 d’attaque.' },
   traits1: { name: 'Tir tendu', at: 'forge', era: 1, cost: { food: 100, gold: 60 }, time: 30, fx: [['pierce', 1, 'add'], ['rangeArch', 0.5, 'add']], desc: 'Tireurs et tours : +1 d’attaque, portée +0,5.' },
@@ -127,7 +127,7 @@ const TECHS = {
   mailles2: { name: 'Protections lourdes', at: 'forge', era: 3, req: 'mailles1', cost: { food: 240, gold: 130 }, time: 45, fx: [['armor', 1, 'add']], desc: 'Toutes les troupes : +1 d’armure.' },
   mailles3: { name: 'Blindage', at: 'forge', era: 5, req: 'mailles2', cost: { food: 320, gold: 240 }, time: 60, fx: [['armor', 2, 'add']], desc: 'Toutes les troupes : +2 d’armure.' },
   veterans: { name: 'Vétérans', at: 'armes', era: 3, cost: { food: 250, gold: 100 }, time: 45, fx: [['infHp', 1.25, 'mul']], desc: 'Infanterie : +25 % de vie.' },
-  etriers: { name: 'Monture et moteur', at: 'haras', era: 2, cost: { food: 250, gold: 120 }, time: 45, fx: [['cavHp', 1.2, 'mul'], ['cavSpeed', 1.06, 'mul']], desc: 'Cavalerie : +20 % de vie, +6 % de vitesse.' },
+  etriers: { name: 'Monture et équipage', at: 'haras', era: 2, cost: { food: 250, gold: 120 }, time: 45, fx: [['cavHp', 1.2, 'mul'], ['cavSpeed', 1.06, 'mul']], desc: 'Cavalerie : +20 % de vie, +6 % de vitesse.' },
   machicoulis: { name: 'Fortifications', at: 'donjon', era: 3, cost: { food: 200, stone: 200 }, time: 50, fx: [['bldAtk', 5, 'add'], ['bldHp', 1.2, 'mul']], desc: 'Défenses : +5 d’attaque. Bâtiments : +20 % de vie.' },
   vapeur: { name: 'Machine à vapeur', at: 'forge', era: 5, cost: { food: 300, wood: 300 }, time: 50, fx: [['g_wood', 1.2, 'mul'], ['g_gold', 1.2, 'mul'], ['g_stone', 1.2, 'mul']], desc: 'Bois, or et pierre : récolte +20 %.' },
   electricite: { name: 'Moteurs électriques', at: 'forge', era: 6, req: 'vapeur', cost: { food: 350, gold: 300 }, time: 55, fx: [['train', 1.35, 'mul'], ['g_food', 1.2, 'mul']], desc: 'Formation des unités +35 %, vivres +20 %.' },
@@ -286,6 +286,13 @@ function UF(t, era, f) { // définition complète d'une unité à une époque, p
   if (R7) { d.name = R7[0]; d.m = R7[1]; Object.assign(d, R7[2]); }
   const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; if (GRAND && Math.max(era, base) > 6) Object.assign(d, t === 'sousmarin' && f === 'autriche' ? { desc: b.desc && d.desc + ' ' + V18[t].desc } : V18[t], V18[t + '_' + f]); if (REGIME > 3 && Math.max(era, base) > 6) { const { sousmarin_autriche } = V19; Object.assign(d, V19[t], t === 'sousmarin' && f === 'autriche' ? sousmarin_autriche : V19[t + '_' + f]); if (d.bonus && V19[t] && V19[t].bonus) d.bonus = { ...d.bonus }; } if (AMPLE) allonge(d, Math.max(era, base)); return (_uf[k] = d);
 }
+/* ce que forme un bâtiment change avec les époques ; avant la première clé, son texte ordinaire */
+const BDESC = {
+  tir: { 4: 'Forme arquebusiers et carabiniers.', 5: 'Forme tirailleurs et mitrailleurs.', 6: 'Forme mitrailleurs et tireurs embusqués.', 7: 'Forme mitrailleurs et tireurs d’élite.' },
+  haras: { 5: 'Forme dragons et automobiles blindées.', 6: 'Forme les chars.', 7: 'Forme les chars et les transports blindés.' },
+  siege: { 4: 'Construit mortiers, canons et bombardes.', 5: 'Construit mortiers, canons rayés et canons de siège.', 6: 'Construit mortiers, obusiers et canons automoteurs.', 7: 'Construit artillerie, missiles, radars et bases mobiles.' },
+};
+const descBat = (t, era) => { let d = BUILDINGS[t].desc; const T = BDESC[t]; if (T) for (const e in T) if (+e <= era) d = T[e]; return d; };
 const PEUPLES = Object.keys(FACTIONS).filter((f) => !FACTIONS[f].vieux);
 // UD : même réponse que UF, sans refabriquer la clé : appelé des milliers de fois par pas
 const UD = (u) => { const a = _ud[u.f] || (_ud[u.f] = {}), b = a[u.t] || (a[u.t] = []); return b[u.e] || (b[u.e] = UF(u.t, u.e, u.f)); };
