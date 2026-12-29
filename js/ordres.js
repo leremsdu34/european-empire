@@ -25,7 +25,7 @@ const ORDRES = {
   charger(S, o, id, x, z) { const v = S.units.get(id); return v && v.o === o && v.t === 'cargo' && S.o.v >= V_CROIS && nombre(x) && nombre(z) ? S.charger(v, clamp(x, 1, S.n - 1), clamp(z, 1, S.n - 1)) : -1; },
   fabriquer(S, o, id, t) { const v = S.units.get(id); return v && v.o === o ? S.fabriquer(v, t) : 'no'; },
   ranger(S, o, ids, id) { const e = S.get(id); return e && e.o === o && estBase(S, e) ? S.ranger(miens(S, o, ids), e) : 0; },
-  cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
+  cultiver(S, o, ids, id) { const b = S.blds.get(id), q = miens(S, o, ids).filter((u) => u.t === 'colon'); if (!q.length || !b || b.o !== o || b.t !== 'champ') return; if (S.fermes) return S.envoieChamp(q, b); S.give(q[0], { k: 'farm', id }); b.w = q[0].id; q.slice(1).forEach((u) => S.give(u, { k: 'farm', id: 0 })); },
   /* bâtiments */
   batir(S, o, t, cells, who, file) { // renvoie le nombre de chantiers ouverts
     if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
@@ -39,6 +39,9 @@ const ORDRES = {
     const u = L.reduce((a, b) => (d(b) < d(a) ? b : a)), q = u.ord.k === 'prospecte' ? u.ord.back : u.ord; S.give(u, { k: 'prospecte', x, z, back: q && (q.k === 'gather' || q.k === 'farm' || q.k === 'negoce') ? q : null }); return 'ok';
   },
   chercher(S, o, ids) { if (!S.large) return 'no'; let n = 0; for (const u of miens(S, o, ids)) if (u.t === 'navpetrole') { u.next = null; if (S.cherche(u)) n++; } return n ? 'ok' : 'no'; }, // pétroliers : sonder la mer tout seuls
+  /* fermes : rattacher ou retirer des villageois */
+  affecter(S, o, id, n) { const b = mien(S, o, id); return b && S.fermes && b.t === 'champ' && b.p >= 1 && Number.isInteger(n) && S.appelleChamp(b, clamp(n, 1, PLACES_CHAMP)) ? 'ok' : 'no'; },
+  detacher(S, o, id, n) { const b = mien(S, o, id); return b && S.fermes && b.t === 'champ' && Number.isInteger(n) && S.detache(b, clamp(n, 1, PLACES_CHAMP)) ? 'ok' : 'no'; },
   /* mines à garnison */
   garnir(S, o, ids, id) { const b = mien(S, o, id); if (b && S.garnison(b)) S.envoieMine(miens(S, o, ids).filter((u) => u.t === 'colon'), b); },
   appeler(S, o, id, n) { const b = mien(S, o, id); return b && Number.isInteger(n) && S.appelle(b, clamp(n, 1, PLACES_MINE)) ? 'ok' : 'no'; },
