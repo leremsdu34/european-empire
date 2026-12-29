@@ -15,7 +15,7 @@ svg{width:24px;height:24px;flex:none;display:block}[hidden]{display:none!importa
 .rb:active{background:var(--line)}.rb.on{background:var(--go)}.rb.on svg{filter:brightness(0)}
 .rb i{position:absolute;top:-5px;right:-5px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:var(--red);font:800 14px/21px "Alegreya Sans",sans-serif;text-align:center}.rb i:empty{display:none}
 .ping{animation:ping 1s infinite alternate}@keyframes ping{to{box-shadow:0 0 0 7px #ffd05a88}}
-#side{position:absolute;right:calc(8px + var(--sr));top:calc(64px + var(--st));display:grid;gap:9px}
+#side>*{pointer-events:auto}#side{pointer-events:none!important;position:absolute;right:calc(8px + var(--sr));top:calc(64px + var(--st));display:grid;gap:9px}
 #mini{position:absolute;left:calc(8px + var(--sl));bottom:calc(8px + var(--sb));width:116px;height:116px;border-radius:50%;background:#1b2231;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--line)}
 #panel{position:absolute;left:calc(136px + var(--sl));right:calc(8px + var(--sr));bottom:calc(8px + var(--sb));max-width:860px;background:var(--bg);border-radius:12px;padding:6px 8px;box-shadow:0 4px 16px #0007}
 #ph{display:flex;align-items:center;gap:8px;min-height:38px}#ph img{flex:none;width:38px;height:38px;border-radius:50%;background:var(--bg2)}

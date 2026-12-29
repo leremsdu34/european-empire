@@ -75,9 +75,9 @@ Object.assign(UI, {
     if (c !== this.cc) { this.cc = c; st.cursor = CURSEURS[c]; }
   },
   bord(dt) { // la vue glisse quand la souris touche le bord de l'écran ; en haut et en bas, la zone est large, et sortir de la fenêtre par là ne l'arrête pas aussitôt
-    if (!this.souris || !G.opt.bord || !document.hasFocus()) return; const w = innerWidth, h = innerHeight, b = 5, n = performance.now(); if (this.sx < 0) { if (n < this.sorti) G.pan(0, this.sv * 760 * dt); return; }
+    if (!this.souris || !G.opt.bord || !document.hasFocus()) return; const w = innerWidth, h = innerHeight, b = 5, n = performance.now(); if (this.appui || n < (this.calme || 0)) return; /* on ne fait pas glisser la vue sous un clic */ if (this.sx < 0) { if (n < this.sorti) G.pan(0, this.sv * 760 * dt); return; }
     const x = this.sx <= b ? 1 : this.sx >= w - 1 - b ? -1 : 0; let y = this.sy <= b ? 1 : this.sy >= h - 1 - b ? -1 : 0;
-    const m = Math.min(this.sy, h - 1 - this.sy); if (y || m > BANDE || this.sb) this.hd = 0; else { this.hd = this.hd || n; if (n - this.hd > 120) y = (this.sy < h / 2 ? 1 : -1) * clamp(1.25 - m / BANDE, 0.35, 1); } // de plus en plus vite vers le bord ; un simple passage, un bouton, le panneau ou la mini-carte ne déclenche rien
+    const m = Math.min(this.sy, h - 1 - this.sy); if (y || m > BANDE || this.sb) this.hd = 0; else { this.hd = this.hd || n; if (n - this.hd > (this.cc && !this.mode ? 450 : 120)) y = (this.sy < h / 2 ? 1 : -1) * clamp(1.25 - m / BANDE, 0.35, 1); } // de plus en plus vite vers le bord ; un simple passage, un bouton, le panneau ou la mini-carte ne déclenche rien
     if (x || y) G.pan(x * 760 * dt, y * 760 * dt);
   },
   zoom(e) { const v = G.R.view, d0 = v.d, k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * 0.0012), d1 = clamp(d0 * k, 6.5, G.R.dmax()), g = G.R.ground3(e.clientX, e.clientY); if (Math.hypot(g.x - v.x, g.z - v.z) < d0 * 3) { v.x += (g.x - v.x) * (1 - d1 / d0); v.z += (g.z - v.z) * (1 - d1 / d0); } v.d = d1; },
