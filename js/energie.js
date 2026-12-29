@@ -80,11 +80,11 @@ Object.defineProperty(Sim.prototype, 'petr', { get() { return !!this.cles && thi
     connu(s, o = this.human) { return !this.petr || s.cle !== 'petrole' || o < 0 || (this.players[o].gis || []).includes(s.n); },
     trouve(p, L) { const g = (p.gis = p.gis || []); let n = 0; for (const s of L) if (!g.includes(s.n)) { g.push(s.n); n++; } if (n && p.i === this.human) this.updateVis(); return n; },
     connait(p) { // ce que les recherches montrent
-      if (!this.petr) return; const m = p.mods, d = this.world.starts[p.i], R = 32; const L = this.world.sites.filter((s) => s.cle === 'petrole' && (s.mer ? m.gisMer > 0 : s.fond ? m.gis > 1 && s.fond === p.i + 1 : m.gis > 1 || (m.gis > 0 && MM.hypot(s.x - d.x, s.z - d.z) < R))), n = this.trouve(p, L); if (n && this.t > 0) this.ev.push({ k: 'gisements', o: p.i, n });
+      if (!this.petr) return; const m = p.mods, d = this.world.starts[p.i], R = 32; const L = this.world.sites.filter((s) => s.cle === 'petrole' && (s.mer ? m.gisMer > 0 && !this.large : s.fond ? m.gis > 1 && s.fond === p.i + 1 : m.gis > 1 || (m.gis > 0 && MM.hypot(s.x - d.x, s.z - d.z) < R))), n = this.trouve(p, L); if (n && this.t > 0) this.ev.push({ k: 'gisements', o: p.i, n });
     },
     porteeSonde(p) { return PORTEE_SONDE + ((p.mods.gis || 0) > 0 ? 6 : 0); },
     sonde(p, x, z, mer) { // un sondage : trouve ce qui est proche, sinon indique une direction
-      const R = this.porteeSonde(p), L = this.world.sites.filter((s) => s.cle === 'petrole' && !s.fond && !!s.mer === !!mer && !(p.gis || []).includes(s.n)), D = L.map((s) => [MM.hypot(s.x - x, s.z - z), s]).sort((a, b) => a[0] - b[0] || a[1].n - b[1].n), ici = D.filter((q) => q[0] <= R), e = { k: 'sonde', o: p.i, x, z, R, mer: mer ? 1 : 0, n: this.trouve(p, ici.map((q) => q[1])) };
+      const R = this.porteeSonde(p, mer), L = this.world.sites.filter((s) => s.cle === 'petrole' && !s.fond && !!s.mer === !!mer && !(p.gis || []).includes(s.n)), D = L.map((s) => [MM.hypot(s.x - x, s.z - z), s]).sort((a, b) => a[0] - b[0] || a[1].n - b[1].n), ici = D.filter((q) => q[0] <= R), e = { k: 'sonde', o: p.i, x, z, R, mer: mer ? 1 : 0, n: this.trouve(p, ici.map((q) => q[1])) };
       if (ici.length) { e.gx = ici[0][1].x; e.gz = ici[0][1].z; } else if (D.length && D[0][0] < 80) { e.d = D[0][0]; e.dx = D[0][1].x - x; e.dz = D[0][1].z - z; } this.ev.push(e); return e;
     },
     prospecte(u, o, st) {

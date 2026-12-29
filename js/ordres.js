@@ -35,9 +35,10 @@ const ORDRES = {
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
   /* énergie : prospecter un lieu, moderniser un bâtiment */
   prospecter(S, o, ids, x, z) { // le plus proche y va seul, les autres gardent leur travail
-    if (!S.petr || S.players[o].era < 5 || !nombre(x) || !nombre(z)) return 'no'; x = clamp(x, 1, S.n - 1); z = clamp(z, 1, S.n - 1); const w = S.world, eau = !!w.water[Math.floor(z) * S.n + Math.floor(x)], L = miens(S, o, ids).filter((u) => (eau ? estNavire(u) && S.players[o].era >= 6 : u.t === 'colon')), d = (u) => MM.hypot(u.x - x, u.z - z); if (!L.length) return 'no';
+    if (!S.petr || S.players[o].era < 5 || !nombre(x) || !nombre(z)) return 'no'; x = clamp(x, 1, S.n - 1); z = clamp(z, 1, S.n - 1); const w = S.world, eau = !!w.water[Math.floor(z) * S.n + Math.floor(x)], L = miens(S, o, ids).filter((u) => (eau ? (S.large ? u.t === 'navpetrole' : estNavire(u) && S.players[o].era >= 6) : u.t === 'colon')), d = (u) => MM.hypot(u.x - x, u.z - z); if (!L.length) return 'no';
     const u = L.reduce((a, b) => (d(b) < d(a) ? b : a)), q = u.ord.k === 'prospecte' ? u.ord.back : u.ord; S.give(u, { k: 'prospecte', x, z, back: q && (q.k === 'gather' || q.k === 'farm' || q.k === 'negoce') ? q : null }); return 'ok';
   },
+  chercher(S, o, ids) { if (!S.large) return 'no'; let n = 0; for (const u of miens(S, o, ids)) if (u.t === 'navpetrole') { u.next = null; if (S.cherche(u)) n++; } return n ? 'ok' : 'no'; }, // pétroliers : sonder la mer tout seuls
   /* mines à garnison */
   garnir(S, o, ids, id) { const b = mien(S, o, id); if (b && S.garnison(b)) S.envoieMine(miens(S, o, ids).filter((u) => u.t === 'colon'), b); },
   appeler(S, o, id, n) { const b = mien(S, o, id); return b && Number.isInteger(n) && S.appelle(b, clamp(n, 1, PLACES_MINE)) ? 'ok' : 'no'; },
