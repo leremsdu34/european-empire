@@ -44,7 +44,7 @@ Object.assign(UI, {
     const k = e.key.toLowerCase(), c = e.code, ctrl = e.ctrlKey || e.metaKey, m = /^Digit([1-9])$/.exec(c); G.keys.add(k); if (e.altKey) return;
     if (m) { if (ctrl) { e.preventDefault(); this.formeGroupe(+m[1]); } else this.groupe(+m[1], e.shiftKey); return; }
     if (ctrl) { if (k === 'a') { e.preventDefault(); $('b-army').click(); } return; }
-    if (k === 'escape') { if (this.mode) this.endPlace(false); else if (this.sel.size) this.setSel([]); else this.pause(); return; }
+    if (k === 'escape') { if (this.mode) this.endPlace(false); else if (this.fam) this.ouvre(''); else if (this.sel.size) this.setSel([]); else this.pause(); return; }
     if (k === 'enter' && this.mode?.k === 'place') { e.preventDefault(); this.endPlace(true, e.shiftKey); return; }
     if (k === 'tab') { e.preventDefault(); if (!$('tabs').hidden) { this.tab = (this.tab + (e.shiftKey ? 2 : 1)) % 3; this.sig = ''; $('cmd').scrollLeft = 0; this.panel(); } return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); this.bin(); return; }
