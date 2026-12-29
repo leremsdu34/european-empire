@@ -34,3 +34,22 @@ BNAME.portmil = ['Port de guerre', 'Mouillage de guerre', 'Port de guerre', 'Por
     const BL = ['cavalier', 'cuirassier', 'blinde']; if (k) { D.armes.blindes = BL; D.campement.blindes = ['garde', ...BL]; } else { delete D.armes.blindes; delete D.campement.blindes; }
   });
 }
+/* ---------- base militaire et radar fixe (parties v >= V_TERRE) ----------
+   La base militaire forme toute l'armée de terre ; la base mobile déployée aussi. Le bâtiment de l'infanterie s'appelle Caserne à toutes les époques récentes.
+   Le radar fixe voit très loin, et guide les missiles antiaériens dans toute sa zone. */
+const CORPS_TERRE = { inf: ['epeiste', 'garde', 'lancier', 'archer', 'javelinier'], bli: ['cavalier', 'cuirassier', 'blinde', 'eclaireur'], art: ['artillerie', 'mangonneau', 'trebuchet', 'belier'], sou: ['basemobile', 'sam', 'radar', 'medecin', 'hopitalmobile'] };
+const CORPS_NOM = { inf: 'Infanterie', bli: 'Blindés', art: 'Artillerie', sou: 'Soutien' }, ARMEE_TERRE = Object.values(CORPS_TERRE).flat();
+Object.assign(BUILDINGS, {
+  basemil: { name: 'Base militaire', size: 4, era: 7, v: V_TERRE, acquis: 7, cost: { wood: 250, stone: 220, gold: 150 }, time: 55, hp: 2600, los: 10, h: 3, mil: true, aussi: ARMEE_TERRE, desc: 'Forme toutes les unités terrestres : infanterie, blindés, artillerie, missiles, radars, médecins et base mobile.' },
+  radarfixe: { name: 'Radar fixe', size: 2, era: 6, v: V_TERRE, cost: { wood: 60, stone: 120, gold: 180 }, time: 36, hp: 900, los: 36, radar: 36, h: 3.6, desc: 'Montre tout ce qui se passe à 36 cases à la ronde. Allonge d’un quart la portée des missiles antiaériens dans cette zone.' },
+});
+COURANT.basemil = 1; ACQUIS.splice(ACQUIS.findIndex((q) => q[0] === 'marche'), 0, ['basemil', 11]); ACQUIS.push(['radarfixe', 9]);
+BNAME.basemil = Array(8).fill('Base militaire'); BNAME.radarfixe = Array(8).fill('Radar fixe');
+{
+  const D = BUILDINGS, F0 = BNAME.donjon, F1 = F0.map((n, e) => (e > 6 ? 'Bunker de commandement' : n)), seule = D.armes.desc;
+  SUR_REGIME.push((neuf, a) => {
+    const k = a > 5; BNAME.donjon = k ? F1 : F0; if (!k) return; // les règles d'avant viennent d'être remises par le bloc du dessus
+    BNAME.armes = BNAME.armes.map((n, e) => (e > 6 ? 'Caserne' : n)); D.armes.desc = seule; delete D.armes.blindes; D.campement.blindes = ARMEE_TERRE.filter((t) => t !== 'basemobile');
+    D.campement.desc = 'Forme toutes les unités terrestres sur place.'; UNITS.basemobile.desc = 'Base militaire sur roues. Déploie-la où tu veux : elle devient un camp qui forme toutes les unités terrestres, voit loin et se défend. Replie-la pour avancer avec l’armée.';
+  });
+}

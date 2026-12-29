@@ -6,7 +6,7 @@ const ZONE = { // couleur, voile intérieur, largeur du trait
 };
 const tireLoin = (d) => d.sol || (d.proj && d.atk && !d.sm && ((d.cls === 'siege' && d.range >= 7) || (d.cls === 'nav' && d.range >= 9)));
 function portees(S, e) { // [genre, rayon] de chaque zone d'une unité ou d'un bâtiment
-  if (!e.u) { const d = BUILDINGS[e.t]; return d.atk && e.p >= 1 ? [['sol', S.stats(e).range + e.s / 2]] : []; }
+  if (!e.u) { const d = BUILDINGS[e.t]; if (d.radar) return e.p >= 1 ? [['radar', d.radar]] : []; return d.atk && e.p >= 1 ? [['sol', S.stats(e).range + e.s / 2]] : []; }
   const d = UD(e); if (d.ciel) { const r = S.stats(e).range; return e.rd ? [['air', r], ['base', d.range]] : [['air', r]]; }
   if (d.mis) { const s = S.stats(e); return [['sol', S.portee(e, s, d)], ['torp', s.range], ...(S.croiseur(e) && e.o === S.human && UI.mode?.k === 'crois' ? [['crois', S.rayonCrois()]] : [])]; } if (d.radar) return [['radar', d.radar]]; if (d.nb) return [['pont', S.rayonPont()]]; return tireLoin(d) ? [['sol', S.stats(e).range]] : [];
 }
@@ -14,8 +14,9 @@ function portees(S, e) { // [genre, rayon] de chaque zone d'une unité ou d'un b
 function couvertures(S, sel) {
   const L = [], ids = new Set(sel), E = [...ids].map((i) => S.get(i)).filter(Boolean); if (!E.length) return L; const H = S.human, ami = (e) => S.rel[e.o]?.[H] === 2 || e.o === H, met = (e, f) => { for (const [g, r] of portees(S, e)) L.push({ x: e.rx_ ?? e.x, z: e.rz_ ?? e.z, r, g: ami(e) ? g : 'ennemi', f }); };
   for (const e of E) if (e.u ? ami(e) || S.sees(e.x, e.z) : 1) met(e, 1);
-  const M = E.filter((e) => e.u && ami(e)), reseau = M.some((e) => UD(e).ciel || UD(e).radar), vole = M.some((e) => UD(e).cls === 'air' || UD(e).nb);
+  const M = E.filter((e) => e.u && ami(e)), fixe = E.some((e) => !e.u && BUILDINGS[e.t].radar && ami(e)), reseau = fixe || M.some((e) => UD(e).ciel || UD(e).radar), vole = M.some((e) => UD(e).cls === 'air' || UD(e).nb);
   if (reseau || vole) for (const u of S.units.values()) { const d = UNITS[u.t]; if (ids.has(u.id)) continue; if (reseau && (d.ciel || d.radar) && ami(u)) met(u, 0.45); else if (vole && d.ciel && S.foe(u.o, H) && S.sees(u.x, u.z)) met(u, 1); }
+  if (reseau) for (const b of S.blds.values()) if (BUILDINGS[b.t].radar && !ids.has(b.id) && ami(b)) met(b, 0.45);
   return L.sort((a, b) => b.f - a.f).slice(0, 24);
 }
 const texteZone = (S, e) => { if (!e.u) return ''; const d = UD(e), n = (v) => String(Math.round(v * 10) / 10).replace('.', ','); if (d.ciel) return ', couvre ' + n(S.stats(e).range) + ' cases' + (e.rd ? ' grâce au radar (' + n(d.range) + ' sans)' : ' (' + n(d.range * 1.25) + ' près d’un radar)'); if (d.radar) return ', guide les missiles à ' + d.radar + ' cases'; if (d.mis) { const s = S.stats(e); return ', ' + (S.croiseur(e) ? 'portées : ' + S.rayonCrois() + ' au missile de croisière, ' + n(S.portee(e, s, d)) + ' vers la terre, ' + n(s.range) + ' à la torpille' : (d.mis < 9 ? 'canon' : 'missiles') + ' vers la terre : ' + n(S.portee(e, s, d)) + ' cases, torpilles : ' + n(s.range) + ' cases'); } if (d.nb) return ', rayon des avions : ' + S.rayonPont() + ' cases'; return tireLoin(d) ? ', portée ' + n(S.stats(e).range) + ' cases' : ''; };

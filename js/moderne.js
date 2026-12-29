@@ -26,7 +26,8 @@ Object.assign(Sim.prototype, {
   /* ---------- radars : ils guident les missiles antiaériens de leur camp ---------- */
   guide() {
     const R = []; for (const u of this.units.values()) if (UNITS[u.t].radar) R.push(u);
-    for (const u of this.units.values()) if (UNITS[u.t].ciel) u.rd = R.some((r) => (r.o === u.o || this.rel[r.o][u.o] === 2) && MM.hypot(r.x - u.x, r.z - u.z) <= UNITS[r.t].radar) ? 1 : 0;
+    for (const b of this.blds.values()) if (BUILDINGS[b.t].radar && b.p >= 1) R.push(b); // le radar fixe
+    for (const u of this.units.values()) if (UNITS[u.t].ciel) u.rd = R.some((r) => (r.o === u.o || this.rel[r.o][u.o] === 2) && MM.hypot(r.x - u.x, r.z - u.z) <= (r.u ? UNITS : BUILDINGS)[r.t].radar) ? 1 : 0;
   },
   /* cible impossible : sous-marin non repéré, avion hors d'atteinte des canons, troupes à terre pour une torpille */
   portee(u, st, d) { return d.mis ? d.mis + st.range - d.range : st.range; }, // un sous-marin tire plus loin vers la terre que contre les navires (v >= 22)
