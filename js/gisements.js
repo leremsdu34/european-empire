@@ -2,15 +2,38 @@
    Prospecter ne demande plus de zone : un villageois part au gisement caché le plus proche et le trouve toujours ; s'il n'y en a plus, le sous-sol en révèle un nouveau près du centre.
    Actif dans les parties v >= V_FACILE ; une partie solo plus ancienne le reçoit quand on la reprend (o.sg). À charger après petrolier et rives, avant ai. */
 'use strict';
-const V_FACILE = 41, PRES_CENTRE = 20, PAYS_PETROLE = 32, GIS_MAX = 6; let _aReprendre = null; // GIS_MAX : gisements de pétrole à terre qu'un pays peut révéler autour de lui
+const V_FACILE = 41, PRES_CENTRE = 20, PAYS_PETROLE = 32, GIS_MAX = 6; const V_MERF = 42, MER_MAX = 4; let _aReprendre = null; // GIS_MAX : gisements de pétrole à terre qu'un pays peut révéler autour de lui
 {
-  const P = Sim.prototype, avant = {}; for (const k of ['tickCles', 'sonde', 'prospecte', 'save', 'updateVis', 'acquis']) avant[k] = P[k];
+  const P = Sim.prototype, avant = {}; for (const k of ['tickCles', 'sonde', 'prospecte', 'save', 'updateVis', 'acquis', 'cherche', 'aDuLarge']) avant[k] = P[k];
   Object.defineProperty(P, 'facile', { get() { return this.petr && (this.o.v >= V_FACILE || !!this.o.sg); } });
+  Object.defineProperty(P, 'merFacile', { get() { return this.facile && this.large && (this.o.v >= V_MERF || !!this.o.sh); } });
   Object.assign(P, {
+    /* ---- pétroliers : droit au gisement caché le plus proche ; quand la mer n'en cache plus, elle en révèle un nouveau (v >= V_MERF, o.sh) ---- */
+    aDuLarge() { return avant.aDuLarge.call(this) || (this.merFacile && this.world.nzones() && this.world.ntaille.some((t, z) => z > 0 && t >= 180)); },
+    enMer(o, zone) { return this.world.sites.filter((s) => s.mer && this.world.nzoneAt(s.x, s.z) === zone); },
+    peutChercher(o, zone) { return this.resteAuLarge(o, zone) || (this.merFacile && this.world.ntaille[zone] >= 180 && this.enMer(o, zone).filter((s) => this.connu(s, o) && this.aMoi(s, o)).length < MER_MAX); },
+    placeFond(u, zone) { // au large, vers 14 cases du port le plus proche, sinon du navire
+      const w = this.world, n = w.n, Z = w.nzones(), F = w.fleuve; let c = u, bd = 1e9; for (const b of this.ports(u.o, zone)) { const d = MM.hypot(b.x - u.x, b.z - u.z); if (d < bd) { bd = d; c = b; } } const L = [], R = 45; for (let j = Math.max(3, Math.floor(c.z - R)); j < Math.min(n - 7, c.z + R); j++) for (let i = Math.max(3, Math.floor(c.x - R)); i < Math.min(n - 7, c.x + R); i++) { const d = MM.hypot(i + 1.5 - c.x, j + 1.5 - c.z); if (d > 6 && d <= R && Z[j * n + i] === zone) L.push([Math.abs(d - 14), i, j]); } L.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+      for (const [m, e] of [[2, 9], [1, 6]]) for (const [, i, j] of L) { let ok = true; for (let b = -m; b < 3 + m && ok; b++) for (let a = -m; a < 3 + m; a++) { const k = (j + b) * n + i + a; if (Z[k] !== zone || w.occ[k] || (F && F[k]) || (a >= 0 && a < 3 && b >= 0 && b < 3 && w.resAt[k])) { ok = false; break; } } if (ok) for (const s of w.sites) if (MM.hypot(s.x - i - 1.5, s.z - j - 1.5) < e) { ok = false; break; } if (ok) return [i, j]; } return null;
+    },
+    fondCache(u, neuf) { // [i, j, numéro ou -1]
+      const w = this.world, zone = w.nzoneAt(u.x, u.z), pris = new Set(); if (!zone) return null; for (const q of this.units.values()) if (q !== u && q.o === u.o && q.ord.k === 'prospecte' && q.ord.auto) pris.add(q.ord.auto.join()); let b = null, bd = 1e9; const T = this.enMer(u.o, zone);
+      for (const s of T) { if (this.connu(s, u.o) || w.occ[s.j * w.n + s.i] || pris.has([s.i, s.j].join())) continue; const d = MM.hypot(s.x - u.x, s.z - u.z); if (d < bd) { bd = d; b = [s.i, s.j, s.n]; } } if (b) return b;
+      const K = T.filter((s) => this.connu(s, u.o) && this.aMoi(s, u.o)); if (pris.size || K.length >= MER_MAX || w.ntaille[zone] < 180 || !(neuf || !K.some((s) => !w.occ[s.j * w.n + s.i]))) return null; const c = this.placeFond(u, zone); return c ? [c[0], c[1], -1] : null;
+    },
+    cherche(u, neuf) { // neuf : le joueur vient de le demander
+      if (!this.merFacile) return avant.cherche.call(this, u); const c = this.fondCache(u, neuf); if (!c) { const z = this.world.nzoneAt(u.x, u.z); this.set(u, { k: 'idle' }); if (neuf) this.ev.push({ k: 'finlarge', o: u.o, x: u.x, z: u.z, reste: this.resteAuLarge(u.o, z) }); return false; }
+      this.players[u.o].fonds = this.players[u.o].fonds || []; this.set(u, { k: 'prospecte', x: c[0] + 1.5, z: c[1] + 1.5, seul: 1, auto: [c[0], c[1]] }); return true;
+    },
+    sondeMer(p, x, z, u) {
+      const w = this.world, e = { k: 'sonde', o: p.i, x, z, R: 6, mer: 1, n: 0, seul: 1 }, [i, j] = u.ord.auto; let s = w.siteEn(i, j); if (s && (s.i !== i || s.j !== j)) s = null;
+      if (!s || this.connu(s, p.i) || w.occ[j * w.n + i]) { const c = this.fondCache(u, 1); s = !c ? null : c[2] >= 0 ? w.sites[c[2]] : this.nouveauGisement(c[0], c[1], 1); }
+      if (s) { e.n = this.trouve(p, [s]); e.gx = s.x; e.gz = s.z; } this.ev.push(e); return e;
+    },
     /* ---- gisements révélés en cours de partie : S.forees, dans l'ordre, pour les retrouver à la reprise ---- */
-    ajouteGisement(i, j) { const w = this.world, n = w.n, s = { cle: 'petrole', i, j, x: i + 1, z: j + 1, gros: 0, neuf: 1, n: w.sites.length }; w.sites.push(s); for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) w.siteAt[(j + b) * n + i + a] = w.sites.length; return s; },
-    nouveauGisement(i, j) { (this.forees = this.forees || []).push([i, j]); return this.ajouteGisement(i, j); },
-    reprendGisements() { for (const [i, j] of this.forees || []) this.ajouteGisement(i, j); },
+    ajouteGisement(i, j, mer) { const w = this.world, n = w.n, t = mer ? 3 : 2, s = { cle: 'petrole', i, j, x: i + t / 2, z: j + t / 2, gros: 0, neuf: 1, n: w.sites.length }; if (mer) s.mer = 1; w.sites.push(s); for (let b = 0; b < t; b++) for (let a = 0; a < t; a++) w.siteAt[(j + b) * n + i + a] = w.sites.length; return s; },
+    nouveauGisement(i, j, mer) { (this.forees = this.forees || []).push(mer ? [i, j, 1] : [i, j]); return this.ajouteGisement(i, j, mer); },
+    reprendGisements() { for (const [i, j, mer] of this.forees || []) this.ajouteGisement(i, j, mer); },
     centres(o) { return [...this.blds.values()].filter((b) => b.o === o && b.t === 'halle' && b.p >= 1); },
     porte(h) { return [h.x, h.z + h.s / 2 + 0.6]; }, // devant le centre : d'où partent les villageois
     aPied(h, i, j) { const [x, z] = this.porte(h); return this.world.reachable(x, z, [i, j, i + 1, j + 1], 1); },
@@ -52,7 +75,7 @@ const V_FACILE = 41, PRES_CENTRE = 20, PAYS_PETROLE = 32, GIS_MAX = 6; let _aRep
     prospecteSeul(u) { const c = this.cachette(u.o, u); if (!c) return false; const q = u.ord.k === 'prospecte' ? u.ord.back : u.ord; this.give(u, { k: 'prospecte', x: c[0] + 1, z: c[1] + 1, auto: [c[0], c[1]], back: q && (q.k === 'gather' || q.k === 'farm' || q.k === 'negoce') ? q : null }); return true; },
     prospecte(u, o, st) { this._auto = o.auto ? u : null; const r = avant.prospecte.call(this, u, o, st); this._auto = null; return r; },
     sonde(p, x, z, mer) {
-      const u = this._auto; if (!u || mer) return avant.sonde.call(this, p, x, z, mer); u.ord.fini = 1; const e = { k: 'sonde', o: p.i, x, z, R: 6, mer: 0, n: 0, auto: 1 }, w = this.world; let [i, j] = u.ord.auto, s = w.siteEn(i, j); if (s && (s.i !== i || s.j !== j)) s = null;
+      const u = this._auto; if (u && mer) return this.sondeMer(p, x, z, u); if (!u || mer) return avant.sonde.call(this, p, x, z, mer); u.ord.fini = 1; const e = { k: 'sonde', o: p.i, x, z, R: 6, mer: 0, n: 0, auto: 1 }, w = this.world; let [i, j] = u.ord.auto, s = w.siteEn(i, j); if (s && (s.i !== i || s.j !== j)) s = null;
       if (!s || this.connu(s, p.i) || w.occ[j * w.n + i]) { const c = this.cachette(p.i, u); if (!c) s = null; else s = c[2] >= 0 ? w.sites[c[2]] : this.revele(c[0], c[1]); } // la place a pu être prise pendant le trajet
       if (s) { e.n = this.trouve(p, [s]); e.gx = s.x; e.gz = s.z; } this.ev.push(e); return e;
     },
@@ -60,4 +83,4 @@ const V_FACILE = 41, PRES_CENTRE = 20, PAYS_PETROLE = 32, GIS_MAX = 6; let _aRep
     save() { const d = avant.save.call(this); if (this.forees) d.forees = this.forees; return d; },
   });
 }
-{ const f = Sim.load; Sim.load = function (d, ...a) { let S; _aReprendre = d.forees || null; try { S = f.call(this, d, ...a); } finally { _aReprendre = null; } if (S && S.petr && S.o.v < V_FACILE) S.o.sg = 1; return S; }; } // sauvegardes solo
+{ const f = Sim.load; Sim.load = function (d, ...a) { let S; _aReprendre = d.forees || null; try { S = f.call(this, d, ...a); } finally { _aReprendre = null; } if (S && S.petr && S.o.v < V_FACILE) S.o.sg = 1; if (S && S.petr && S.o.v < V_MERF) S.o.sh = 1; return S; }; } // sauvegardes solo
