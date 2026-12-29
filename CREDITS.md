@@ -49,5 +49,8 @@ Dessinés pour le jeu d'après les emblèmes historiques de chaque époque (js/b
 - silhouettes de game-icons.net (Lorc, Delapouite et contributeurs), licence CC BY 3.0, recolorées et recadrées : bison, sanglier, roue dentée, dolmen, aigles, fleur de lys, faucille et marteau, harpe, couronne impériale, lauriers, palissade, poignard, coq, hache de pierre, pic. https://game-icons.net
 - lions et aigle à deux têtes tirés de flag-icons (Panayiotis Lipiridis), licence MIT. https://github.com/lipis/flag-icons
 
+# Drapeaux et monuments des dirigeants (29/12/2026)
+Drapeaux dessinés pour le jeu (js/drapeaux.js) ; avant les drapeaux nationaux, bannière à l'emblème de l'époque. Les 38 monuments (films/m_*.webp) sont modelés et calculés pour ce jeu avec Blender (outils/monuments) : aucune photo ni aucun modèle repris. Formes simplifiées.
+
 # Polices
 Alegreya Sans et Forum, licence SIL Open Font License 1.1 (textes dans polices/).
