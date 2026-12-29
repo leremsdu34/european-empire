@@ -19,10 +19,10 @@ Object.defineProperty(MAPS, 'essai', { enumerable: false, value: { name: 'Terrai
   const riposte = (S) => !!S.o.rip && S.t - (S.players[1].tire ?? -99) < 15;
   Object.assign(P, {
     /* le deuxième camp est bâti en dernier : tout le monde est en place, on installe le matériel */
-    acquis(p) { const r = acquis.call(this, p); if (this.o.essai && p.i === this.players.length - 1) this.installe(); return r; },
+    acquis(p) { const r = acquis.call(this, p); if (this.o.essai && p.i === this.players.length - 1) this.materielEssai(); return r; },
     placeEssai(x, z, ecart, mer, zone) { const w = this.world, Z = mer ? w.nzones() : w.zones(), n = w.n; return w.proche(x, z, 30, (k) => { if (Z[k] !== zone || (!mer && (w.occ[k] || w.solid[k]))) return false; const a = (k % n) + 0.5, b = ((k / n) | 0) + 0.5; for (const u of this.units.values()) if (!u.gar && MM.hypot(u.x - a, u.z - b) < ecart) return false; return true; }); },
     poseEssai(t, o, x, z) { const mer = UNITS[t].cls === 'nav', w = this.world, zone = mer ? w.nzoneAt(this.n * 0.3, this.n * 0.24) : w.zoneAt(w.starts[o].x, w.starts[o].z + 3), c = this.placeEssai(x, z, mer ? (UNITS[t].nb || t === 'transport' ? 6.5 : 5) : UNITS[t].cls === 'siege' || UNITS[t].cls === 'cav' ? 2.2 : 1.5, mer, zone); return c && this.addUnit(t, o, c[0], c[1]); },
-    installe() {
+    materielEssai() {
       const e0 = this.o.era || 0, E = this.players[1], T = Object.keys(UNITS).filter((t) => UNITS[t].era <= e0 && UNITS[t].cls !== 'air' && connu(this, t)), n = this.n; this.met = 1; E.aiT = 1e9; // l'ordinateur ne réfléchit pas : il ne bâtit, ne traite ni n'attaque
       for (const p of this.players) for (const k of TOUTES) p[k] = ESSAI.stock;
       const sauf = ['grandcairn', 'campement', 'tentes'], B = Object.keys(BUILDINGS).filter((t) => { const D = BUILDINGS[t]; return D.era <= e0 && !(D.v > (this.o.v || 0)) && !D.wall && !D.gate && !D.cle && !D.mer && !sauf.includes(t); }); // ce que le départ n'offre pas encore : les bâtiments propres à l'époque choisie
@@ -35,10 +35,10 @@ Object.defineProperty(MAPS, 'essai', { enumerable: false, value: { name: 'Terrai
       this.ev = [];
     },
     tick() {
-      if (this.o.essai) { const p = this.players[0]; for (const k of TOUTES) p[k] = ESSAI.stock; p.cap = this.popMax(); if (this.tickN % 20 === 0) this.releve(); }
+      if (this.o.essai) { const p = this.players[0]; for (const k of TOUTES) p[k] = ESSAI.stock; p.cap = this.popMax(); if (this.tickN % 20 === 0) this.releveEssai(); }
       return tick.call(this);
     },
-    releve() { // les cibles détruites reviennent à leur place
+    releveEssai() { // les cibles détruites reviennent à leur place
       for (const c of this.players[1].cibles || []) { const e = c.b ? this.blds.get(c.id) : this.units.get(c.id); if (e && e.o === 1) continue; if (!c.fin) { c.fin = this.t + (c.b ? ESSAI.rebati : ESSAI.retour); continue; } if (this.t < c.fin) continue;
         if (c.b) { if (!this.canPlace(c.t, 1, c.x, c.z)) continue; c.id = this.addBuilding(c.t, 1, c.x, c.z, true).id; } else { const u = c.rond === undefined ? this.poseEssai(c.t, 1, c.x, c.z) : this.addUnit(c.t, 1, c.x, c.z); if (!u) continue; if (c.rond === undefined) { u.poste = [c.x, c.z]; if (UNITS[c.t].nb) u.calme = 1e9; } else u.rond = c.rond; c.id = u.id; } c.fin = 0; }
     },
@@ -76,6 +76,6 @@ ESSAI.menu = () => {
     + UI.ligne('Ton pays', 'data-k="moi"', noms(PEUPLES), c.f) + UI.ligne('Pays ennemi', 'data-k="f"', noms(PEUPLES.filter((f) => f !== c.f)), q.f) + UI.ligne('Époque', 'data-k="era"', ERAS.map((e, i) => [i, e.short]), q.era)
     + UI.ligne('L’ennemi riposte', 'data-k="rip"', [[1, 'Oui'], [0, 'Non']], q.rip) + UI.ligne('Carte', 'data-k="fog"', [[2, 'Tout visible'], [0, 'À explorer']], q.fog)
     + '<p class="sm">L’essai n’est pas sauvegardé. Ta partie en cours n’est pas touchée.</p><button class="btn go" data-go>Commencer l’essai</button><button class="btn" data-x>Annuler</button>', () => { UI.close(); G.majHome(); });
-  b.onclick = (e) => { const t = e.target.closest('button'); if (!t) return; Snd.start(); Snd.play('tap'); const d = t.dataset; if ('x' in d) return UI.escape(); if ('go' in d) { UI.close(); return G.essai(); }
+  b.onclick = (e) => { const t = e.target.closest('button'); if (!t) return; Snd.start(); Snd.play('tap'); const d = t.dataset; if ('x' in d) return UI.escape(); if ('go' in d) { UI.close(); return G.lanceEssai(); }
     if (d.k === 'moi') c.f = d.v; else q[d.k] = d.k === 'f' ? d.v : +d.v; ESSAI.saine(c); G.store('cfg', c); ESSAI.menu(); };
 };
