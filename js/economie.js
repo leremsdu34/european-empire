@@ -3,6 +3,8 @@
 'use strict';
 const coutTotal = (c) => { let s = 0; for (const k in c) s += c[k]; return s; };
 const civil = (t) => UNITS[t].cls === 'work' || (UNITS[t].cls === 'nav' && !UNITS[t].atk);
+const V_CIVIL = 37; // la force militaire vue par la diplomatie ne compte plus les abatteuses
+const metierCivil = (t) => UNITS[t].cls === 'work' || (UNITS[t].cls === 'nav' && !UNITS[t].atk && !UNITS[t].nb && !UNITS[t].places); // villageois, abatteuse, pêche, commerce, pétrolier : jamais comptés dans l'armée
 function economies(S) { // une valeur par joueur, zéro pour un peuple vaincu
   const v = S.players.map((p) => { let s = p.food + p.wood + p.gold + p.stone; if (S.cles) for (const k of CLES) s += p[k]; for (let e = (S.o.era || 0) + 1; e <= p.era; e++) s += coutTotal(ERAS[e].cost) + (S.cles && PASSAGE[e] ? coutTotal(PASSAGE[e]) : 0); for (const k in p.tech) if (p.tech[k] === 2) s += coutTotal(TECHS[k].cost); return s; });
   for (const u of S.units.values()) { if (civil(u.t)) v[u.o] += coutTotal(UNITS[u.t].cost); for (const c of u.cg || []) if (civil(c.t)) v[u.o] += coutTotal(UNITS[c.t].cost); }
