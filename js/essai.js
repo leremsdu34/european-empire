@@ -27,10 +27,11 @@ Object.defineProperty(MAPS, 'essai', { enumerable: false, value: { name: 'Terrai
       for (const p of this.players) for (const k of TOUTES) p[k] = ESSAI.stock;
       const sauf = ['grandcairn', 'campement', 'tentes'], B = Object.keys(BUILDINGS).filter((t) => { const D = BUILDINGS[t]; return D.era <= e0 && !(D.v > (this.o.v || 0)) && !D.wall && !D.gate && !D.cle && !D.mer && !sauf.includes(t); }); // ce que le départ n'offre pas encore : les bâtiments propres à l'époque choisie
       for (const p of this.players) { const h = [...this.blds.values()].find((b) => b.o === p.i && b.t === 'halle'); for (const t of B) { if (this.count(p.i, t, false)) continue; if (estPort(t)) { const v = aiRive(this, p, h); if (v) this.addBuilding(t, p.i, v[0], v[1], true); continue; } let b = null; for (let q = 0; q < 6 && !b; q++) b = aiPlace(this, p, t, { x: h.x + (p.i ? 2 : -2) * q, z: h.z + 2 * q }, null); if (b) { b.hp = this.maxHp(b); this.finished(b); } } }
-      for (const p of this.players) { const s = this.world.starts[p.i]; for (const t of T) { const c = UNITS[t].cls; if (p.i && t === 'pretre') continue; for (let k = 0; k < (p.i && (c === 'inf' || c === 'arch') ? 3 : p.i && c === 'cav' ? 2 : 1); k++) this.poseEssai(t, p.i, s.x, c === 'nav' ? n * 0.27 : s.z + 14); } }
+      for (const p of this.players) { const s = this.world.starts[p.i]; for (const t of T) { const c = UNITS[t].cls; if (p.i && t === 'pretre') continue; this.poseEssai(t, p.i, s.x, c === 'nav' ? n * 0.27 : s.z + 14); } }
+      for (const p of this.players) { let k = 0; for (const u of [...this.units.values()]) if (u.o === p.i && u.t === 'colon' && k++) { this.units.delete(u.id); p.pop -= UD(u).pop ?? 1; } } E.dot = 1; // un seul exemplaire de chaque unité, villageois compris ; les appareils ennemis sont les cibles volantes ci-dessous
       const C = (E.cibles = []); for (const u of this.units.values()) { if (u.o !== 1) { if (u.t !== 'colon') u.repos = [u.x, u.z]; continue; } u.poste = [u.x, u.z]; if (UNITS[u.t].nb) u.calme = 1e9; C.push({ id: u.id, t: u.t, x: u.x, z: u.z }); }
       for (const b of this.blds.values()) if (b.o === 1) C.push({ id: b.id, t: b.t, b: 1, x: b.i, z: b.j });
-      ['aeronef', 'drone', 'chasseur'].filter((t) => UNITS[t].era <= e0).forEach((t, k) => { const s = this.world.starts[1], u = this.addUnit(t, 1, s.x, s.z - 9 + k * 6); u.rond = k; C.push({ id: u.id, t, x: u.x, z: u.z, rond: k }); }); // cibles volantes, pour les missiles antiaériens
+      ['aeronef', 'drone', 'chasseur', 'cargo'].filter((t) => UNITS[t].era <= e0).forEach((t, k) => { const s = this.world.starts[1], u = this.addUnit(t, 1, s.x, s.z - 9 + k * 6); u.rond = k; C.push({ id: u.id, t, x: u.x, z: u.z, rond: k }); }); // cibles volantes, pour les missiles antiaériens
       this.ev = [];
     },
     tick() {
@@ -48,6 +49,7 @@ Object.defineProperty(MAPS, 'essai', { enumerable: false, value: { name: 'Terrai
         else if (o.k === 'atk' || o.k === 'amove') { const e = this.get(o.id); if (!e || !e.u || !riposte(this) || this.dist(u, e) > this.portEssai(u, d)) this.set(u, { k: 'idle' }); } // il tire de sa place, sans jamais poursuivre
         else if (o.k === 'idle' && u.poste && (this.tickN + u.id) % 60 === 0 && MM.hypot(u.x - u.poste[0], u.z - u.poste[1]) > 1.5) this.set(u, { k: 'move', x: u.poste[0], z: u.poste[1] }); }
       if (this.o.essai && u.o === 0 && u.fq && u.fq[0]) u.fq[0].t += TICK * (ESSAI.vite - 1);
+      if (this.o.essai && UNITS[u.t].nb) { const r = tickUnit.call(this, u); if (u.pont && !u.seul) { u.seul = 1; for (const j of u.pont.splice(1)) this.players[u.o].pop -= UD(j).pop ?? 1; } if (u.o === 1) u.neuf = 0; return r; } // un seul avion sur le pont au départ
       return tickUnit.call(this, u);
     },
     tickBuilding(b) {
