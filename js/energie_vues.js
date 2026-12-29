@@ -113,7 +113,7 @@ const parMin = (v) => Math.round(v) + ' vivres par minute', batis = (n) => n + '
 function texteEnergie(S, b) { // sous le nom du bâtiment choisi
   if (b.t === 'raffinerie') return ', pétrole +15 %'; const v = S.vivresMin(b), n = S.fournit(b), el = S.players[b.o].el; if (!v && !n) return ''; return (v ? ', ' + parMin(v) + (b.bon ? (b.t === 'roue' ? ', bien placée au bord de l’eau' : ', bien exposé au vent') : '') : ', alimente ' + batis(n)) + (n && el ? ', ' + el[0] + ' en service sur ' + el[1] : '');
 }
-function effetEtape(t, e) { const q = ETAPES[t][e]; return (q[2] ? 'Donne ' + parMin(q[2]) + ', moitié plus ' + (t === 'roue' ? 'au bord de l’eau.' : 'sur une hauteur ou face à la mer.') : 'Alimente ' + batis(q[3]) + (t === 'moulin' ? ', 2 de plus sur une hauteur ou face à la mer.' : '.')); }
+function effetEtape(t, e) { const q = ETAPES[t][e]; return (q[2] && t === 'roue' && G.S && G.S.surRive ? 'Donne ' + parMin(q[2] * (G.S.aRive(G.S.human) ? GAIN_SITE : 1)) + '.' : q[2] ? 'Donne ' + parMin(q[2]) + ', moitié plus ' + (t === 'roue' ? 'au bord de l’eau.' : 'sur une hauteur ou face à la mer.') : 'Alimente ' + batis(q[3]) + (t === 'moulin' ? ', 2 de plus sur une hauteur ou face à la mer.' : '.')); }
 {
   const U = UI, avant = {}; for (const k of ['actions', 'siteVu', 'siteProche', 'startPlace', 'ghost', 'tap']) avant[k] = U[k];
   Object.assign(U, {

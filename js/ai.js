@@ -74,6 +74,7 @@ function aiThink(S, p) {
 const threatNear = (S, p) => p.alarm && S.t - p.alarm < 40; // victoire par l'économie : à la fin, on ne lève plus de troupes que si l'on est attaqué
 function aiFarmHub(B, home) { const g = B.filter((b) => (b.t === 'grenier' || b.t === 'halle') && b.p >= 1); let best = home, bs = 1e9; for (const h of g) { const n = B.filter((b) => b.t === 'champ' && MM.hypot(b.x - h.x, b.z - h.z) < 6).length; if (n < bs) { bs = n; best = h; } } return { x: best.x, z: best.z, tight: 1, farm: 1 }; }
 function aiPlace(S, p, t, at, ids) {
+  if (t === 'roue' && S.surRive && S.aRive(p.i)) { const u = ids && S.units.get(ids[0]), c = S.rouePour(p.i, at, u || at), b = c && S.place(p.i, t, c[0], c[1], ids); return b && typeof b === 'object' ? b : null; }
   const s = BUILDINGS[t].size, w = S.world, gap = at.tight ? 0 : 1, qui = ids && S.units.get(ids[0]); let best = null, bs = 1e9; const R = at.tight ? 9 : 14 + Math.min(12, p.a?.miss || 0);
   for (let q = 0; q < 220; q++) {
     const a = S.rng.range(0, 6.283), r = S.rng.range(at.farm ? 3 : at.tight ? 1.5 : 3, R), i = Math.round(at.x + MM.cos(a) * r - s / 2), j = Math.round(at.z + MM.sin(a) * r - s / 2); if (r >= bs || !S.canPlace(t, p.i, i, j) || (qui && !w.reachable(qui.x, qui.z, [i, j, i + s - 1, j + s - 1], 1))) continue; // jamais de chantier sur l'autre rive
