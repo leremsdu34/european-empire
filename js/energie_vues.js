@@ -99,7 +99,7 @@ function aspectEnergie(b, p) { return b.t === 'derrick' ? (p.tech.injection === 
     const S = this.S; if (e.o === S.human && (typeof G === 'undefined' || G.state === 'play')) {
       if (e.k === 'sonde') { const m = new T3.Mesh(prim('sonde', () => new T3.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2)), new T3.MeshBasicMaterial({ color: e.n ? 0xc9a0ff : 0xf6f1dc, transparent: true, opacity: 0.75, depthTest: false })); m.position.set(e.x, Math.max(0, S.world.height(e.x, e.z)) + 0.15, e.z); m.renderOrder = 3; this.scene.add(m); (this.sondes = this.sondes || []).push({ m, t: 0, R: e.R, S }); UI.sondage(e); }
       else if (e.k === 'gisements') UI.toast(e.n > 1 ? e.n + ' gisements de pétrole découverts, regarde la carte' : 'Un gisement de pétrole découvert, regarde la carte', 'good');
-      else if (e.k === 'etape') { Snd.play('done'); UI.toast(bname(e.t, e.e, S.players[e.o].f) + ' : modernisation terminée', 'good', e); }
+      else if (e.k === 'etape') { Snd.play('done'); UI.toast(bname(genreBat(S.blds.get(e.id) || e, S), e.e, S.players[e.o].f) + ' : modernisation terminée', 'good', e); }
     } return evt.call(this, e);
   };
 }
