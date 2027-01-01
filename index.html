@@ -54,6 +54,8 @@
   <symbol id="i-retour" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" d="M20 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-walk" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M4 12h15M13 6l6 6-6 6"/></symbol>
   <symbol id="i-tech" viewBox="0 0 24 24"><path fill="#f4e9d2" d="M5 3h11l3 3v15H5z"/><path stroke="#7a4b52" stroke-width="1.800" d="M8 9h8M8 12.500h8M8 16h5"/></symbol>
+  <symbol id="i-savoir" viewBox="0 0 24 24"><path fill="none" stroke="#f4e9d2" stroke-width="2" stroke-linejoin="round" d="M12 6.500C9 4 5.500 4 2.500 5v13.500c3-1 6.500-1 9.500 1.500 3-2.500 6.500-2.500 9.500-1.500V5c-3-1-6.500-1-9.500 1.500zM12 6.500V20"/></symbol>
+  <symbol id="i-cadenas" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.400" d="M8 11V8a4 4 0 0 1 8 0v3"/><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/></symbol>
   <symbol id="i-era" viewBox="0 0 24 24"><path fill="#ffd95e" d="M3 18 2 7l5.500 4L12 4l4.500 7L22 7l-1 11z"/><path fill="#b9801c" d="M3 19h18v2.500H3z"/></symbol>
   <symbol id="i-bin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol>
 </svg>
@@ -78,6 +80,7 @@
     <button id="b-box" class="rb" aria-label="Sélection par cadre"><svg><use href="#i-box"/></svg></button>
     <button id="b-vue" class="rb" aria-label="Remettre la vue droite" hidden><svg viewBox="0 0 24 24"><path d="M12 2l4 10H8z" fill="#e5533d"/><path d="M12 22L8 12h8z" fill="#f4e9d2"/></svg></button>
     <button id="b-carte" class="rb" aria-label="Carte des ressources"><svg><use href="#i-carte"/></svg></button>
+    <button id="b-sav" class="rb" aria-label="Arbre des savoirs" hidden><svg><use href="#i-savoir"/></svg><i id="savn"></i></button>
     <button id="b-home" class="rb" aria-label="Aller au bâtiment principal"><svg><use href="#i-home"/></svg></button>
     <div id="grp"></div>
   </div>
@@ -108,6 +111,7 @@
 <script src="js/mer.js"></script><script src="js/moderne.js"></script><script src="js/bases.js"></script>
 <script src="js/evolutions.js"></script><script src="js/campagne.js"></script><script src="js/energie.js"></script><script src="js/mineurs.js"></script><script src="js/fermes.js"></script><script src="js/profondeur.js"></script><script src="js/garnison.js"></script><script src="js/secours.js"></script><script src="js/petrolier.js"></script><script src="js/rives.js"></script><script src="js/gisements.js"></script><script src="js/veines.js"></script>
 <script src="js/combat.js"></script><script src="js/armes.js"></script><script src="js/solair.js"></script><script src="js/anciens.js"></script>
+<script src="js/savoirs.js"></script>
 <script src="js/ai.js"></script><script src="js/essai.js"></script><script src="js/heurts.js"></script><script src="js/commerce.js"></script><script src="js/escorte.js"></script><script src="js/commerce_raids.js"></script>
 <script src="js/temps.js"></script>
 <script src="js/models.js"></script>
@@ -134,6 +138,7 @@
 <script src="js/sons.js"></script><script src="js/audio.js"></script>
 <script src="js/ordres.js"></script><script src="js/etat.js"></script><script src="js/gisements_etat.js"></script><script src="js/commerce_ordres.js"></script><script src="js/escorte_ordres.js"></script><script src="js/reseau.js"></script>
 <script src="js/ui.js"></script><script src="js/energie_vues.js"></script><script src="js/mineurs_vues.js"></script><script src="js/profondeur_vues.js"></script><script src="js/petrolier_vues.js"></script><script src="js/rives_vues.js"></script><script src="js/casernes.js"></script><script src="js/cartes.js"></script><script src="js/menus.js"></script><script src="js/solair_vues.js"></script><script src="js/fermes_vues.js"></script><script src="js/heurts_vues.js"></script><script src="js/ane_vues.js"></script><script src="js/gisements_vues.js"></script><script src="js/veines_vues.js"></script><script src="js/commerce_vues.js"></script><script src="js/escorte_vues.js"></script><script src="js/commerce_raids_vues.js"></script><script src="js/armes_vues.js"></script>
+<script src="js/savoirs_vues.js"></script>
 <script src="js/clavier.js"></script><script src="js/salon.js"></script><script src="js/signaux.js"></script>
 <script src="js/main.js"></script>
 <script src="js/relais.js"></script>

@@ -106,7 +106,7 @@ function aiCles(S, p, B, work, home, wips) {
    Tout ce qui vient des âges d'avant est acquis, pour chaque peuple : recherches, ateliers, casernes, mines. Il ne reste à développer que ce qui est propre à l'époque de départ. */
 const ACQUIS = [['grenier', 5], ['scierie', 5, 'tree'], ['comptoir', 5, 'gold'], ['champ', 5, 'grenier'], ['champ', 5, 'grenier'], ['centrale', 9], ['raffinerie', 11], ['roue', 9], ['moulin', 9], ['aerodrome', 10], ['marche', 7], ['forge', 7], ['armes', 8], ['tir', 8], ['haras', 8], ['sanctuaire', 7], ['siege', 9], ['donjon', 10], ['tour', 9]]; // bâtiment, distance souhaitée, ce qu'il cherche ; jamais la merveille ni les murs
 Object.assign(Sim.prototype, {
-  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles) && !(t.petr && !this.petr) && !(t.prof && !this.prof)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
+  apprend(p) { const e0 = this.o.era || 0; for (const k in TECHS) { const t = TECHS[k]; if (t.era < e0 && !(t.neuf && !this.cles) && !(t.petr && !this.petr) && !(t.prof && !this.prof) && !(t.sav && !this.univ)) { p.tech[k] = 2; this.applyFx(p, t.fx); } } },
   acquis(p) {
     const e0 = this.o.era || 0, w = this.world, n = w.n, i0 = p.i, h = [...this.blds.values()].find((b) => b.o === i0 && b.t === 'halle'); if (!e0 || !h) return;
     const mien = [...this.units.values()].filter((u) => u.o === i0);
@@ -120,7 +120,7 @@ Object.assign(Sim.prototype, {
       const s = BUILDINGS[t].size; for (const R of [16, 26]) { let best = null, bs = 1e9; if (R > 16) { c = h; r0 = d; } for (let j = Math.floor(c.z - R); j < c.z + R; j++) for (let i = Math.floor(c.x - R); i < c.x + R; i++) { const q = MM.hypot(i + s / 2 - c.x, j + s / 2 - c.z), v = Math.abs(q - r0) + 0.15 * MM.hypot(i + s / 2 - h.x, j + s / 2 - h.z); if (q > R || v >= bs || !libre(t, i, j)) continue; bs = v; best = [i, j]; } if (best) return this.addBuilding(t, i0, best[0], best[1], true); } return null;
     };
     if (this.cles) for (const k of CLES) { const t = MINE[k]; if (BUILDINGS[t].era >= e0 || CLE_FIN[k] < e0) continue; let s = null, m = 1e9; for (const q of w.sites) { const v = MM.hypot(q.x - h.x, q.z - h.z); if (q.cle === k && !q.gros && v < m && this.canPlace(t, i0, q.i, q.j)) { m = v; s = q; } } if (s && m < 32) this.addBuilding(t, i0, s.i, s.j, true); }
-    for (const [t, d, but] of ACQUIS) if ((BUILDINGS[t].era < e0 || BUILDINGS[t].acquis === e0) && !(BUILDINGS[t].v > (this.o.v || 0)) && (t !== 'centrale' || this.cles)) pose(t, d, but);
+    for (const [t, d, but] of ACQUIS) if ((BUILDINGS[t].era < e0 || BUILDINGS[t].acquis === e0) && !(BUILDINGS[t].v > (this.o.v || 0)) && (t !== 'centrale' || this.cles) && (t !== 'universite' || this.univ)) pose(t, d, but);
     for (let q = 0; q < Math.min(4, 1 + (e0 >> 1)); q++) pose('chaumiere', 8);
     for (const t of this.o.v >= V_GARNISON ? ACQUIS_MER : ['port']) { if (BUILDINGS[t].era && BUILDINGS[t].era >= e0) continue; const v = aiRive(this, p, h); if (v && w.ntaille[this.zonePort({ i: v[0], j: v[1], s: BUILDINGS.port.size })] > 250 && MM.hypot(v[0] - h.x, v[1] - h.z) < (t === 'port' ? 24 : 34)) this.addBuilding(t, i0, v[0], v[1], true); }
     if (this.cles && e0 >= 6) p.el = this.courant(i0);
