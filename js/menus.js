@@ -1,7 +1,7 @@
 /* European Empire — menu de construction : une icône par famille (mines, pétrole, électricité), le bâtiment se choisit ensuite ; tour des inactifs (villageois, mines vides, champs sans villageois). Affichage seulement, aucune règle ici. À charger après toutes les autres vues, avant main. */
 'use strict';
 const FAMILLES = [
-  { k: 'mines', nom: () => 'Mines', desc: 'Toutes les mines et le dépôt de minerai. Touche pour choisir.', de: (t, p) => ['comptoir', 'mineor', 'minefer', 'mineuranium'].includes(t) || (t === 'houillere' && p.era <= CLE_FIN.charbon) },
+  { k: 'mines', nom: () => 'Mines', desc: 'Toutes les mines et le dépôt de minerai. Touche pour choisir.', de: (t, p) => ['comptoir', 'mineor', 'minepierre', 'minefer', 'mineuranium'].includes(t) || (t === 'houillere' && p.era <= CLE_FIN.charbon) },
   { k: 'petrole', nom: () => 'Pétrole', desc: 'Prospection, forages et raffinerie. Touche pour choisir.', de: (t, p) => ['sonde', 'derrick', 'raffinerie', 'plateforme'].includes(t) || (t === 'houillere' && p.era > CLE_FIN.charbon) },
   { k: 'elec', nom: (p) => (p.era < 6 ? 'Énergie' : 'Électricité'), desc: 'Roues, moulins et centrales. Touche pour choisir.', de: (t) => ['roue', 'moulin', 'solaire', 'centrale'].includes(t) },
 ];
