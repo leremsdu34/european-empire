@@ -76,7 +76,7 @@ function cibleUnite(d) {
 }
 function cibleDe(S, e) {
   if (!e.u) { const D = BUILDINGS[e.t]; return e.t === 'palissade' || S.players[e.o].era < 2 ? 'hutte' : D.wall || D.gate || e.t === 'tour' || e.t === 'donjon' ? 'fort' : 'bat'; }
-  const d = UD(e); return d.cls === 'air' && e.sol ? 'leger' : cibleUnite(d); // un avion posé pour charger est à la portée de tous
+  const d = UD(e), c = d.cls === 'air' && e.sol ? 'leger' : cibleUnite(d); return S.armes2 ? cible2(e, c) : c; // un avion posé pour charger est à la portée de tous
 }
 
 /* force des ordinateurs face à un joueur : coups qu'ils portent, coups qu'ils reçoivent. Entre ordinateurs, rien ne change. */
@@ -89,20 +89,20 @@ const FORCE = { tresfacile: [0.45, 1.7], facile: [0.65, 1.4], normal: [0.85, 1.1
   Object.assign(P, {
     machine(i) { return i >= 0 && !this.hum.includes(i) && !this.o.fair && this.players[i].ai; },
     rapport(a, b) { // a frappe b
-      if (a < 0 || a === b) return 1; const F = FORCE[this.o.diff]; if (!F) return 1; const x = this.machine(a), y = this.machine(b); return x === y ? 1 : x ? F[0] : F[1];
+      if (a < 0 || a === b) return 1; const F = (this.armes2 ? FORCE2 : FORCE)[this.o.diff]; if (!F) return 1; const x = this.machine(a), y = this.machine(b); return x === y ? 1 : x ? F[0] : F[1];
     },
     horsAtteinte(u, d, e) {
       if (!this.reel || !e.u || UD(e).cls !== 'air') return avant.horsAtteinte.call(this, u, d, e);
-      if (e.gar && this.abrite(e)) return true; if (d.onlyBld) return true; if (e.sol) return !!d.ciel || !!d.sm; const a = d.sm ? 'torpille' : armeDe(this, u); return !_coef[a][cibleDe(this, e)];
+      if (e.gar && this.abrite(e)) return true; if (d.onlyBld) return true; if (e.sol) return !!d.ciel || !!d.sm; const a = d.sm ? 'torpille' : armeDe(this, u); return !coefDe(this, a, cibleDe(this, e));
     },
-    tirVain(b, e) { return this.reel && !_coef[armeBat(b, this.players[b.o].era)][cibleDe(this, e)]; }, // une tour ne gaspille pas ses tirs
+    tirVain(b, e) { return this.reel && !coefDe(this, armeBat(b, this.players[b.o].era), cibleDe(this, e)); }, // une tour ne gaspille pas ses tirs
     fire(u, e, st, d) { avant.fire.call(this, u, e, st, d); if (!this.reel) return; const s = this.shots[this.shots.length - 1]; s.bonus = { arme: armeDe(this, u, s.k), ...(d.bonus && d.id === 'javelinier' && d.bonus.arch ? { arch: 1 } : null) }; },
     damage(src, e, atk, ranged, cls, bonus) {
       if (!this.reel) return avant.damage.call(this, src, e, atk, ranged, cls, bonus);
-      if (!e || e.hp <= 0 || (e.u && !this.units.has(e.id))) return; /* descendu dans une mine ou monté à bord pendant ce pas : à l'abri */ const a = (bonus && bonus.arme) || (src && src.t ? armeDe(this, src) : 'lame'), c = cibleDe(this, e); let m = _coef[a][c]; if (!m) return; const D = e.u ? UD(e) : null;
+      if (!e || e.hp <= 0 || (e.u && !this.units.has(e.id))) return; /* descendu dans une mine ou monté à bord pendant ce pas : à l'abri */ const a = (bonus && bonus.arme) || (src && src.t ? armeDe(this, src) : 'lame'), c = cibleDe(this, e); let m = coefDe(this, a, c); if (!m) return; const D = e.u ? UD(e) : null; if (this.armes2 && src && src.t === 'vaisseau' && a !== 'croisiere') m *= GRAND_NAVIRE; if (this.armes2 && src && !src.u && c === 'nef') m = Math.max(m, 0.8); // depuis une tour : traits lourds, puis canons
       if (D && D.cls === 'arch') { if (a === 'charge') m *= 1.3; else if (bonus && bonus.arch && a !== 'precision') m *= 1.9; } // la cavalerie bouscule les tireurs ; le javelinier et l'arquebusier les visent
       if (src && this.alt(src) > this.alt(e) + 0.6 && !(src.u && UD(src).cls === 'air')) m *= 1.2;
-      let q = atk * m; if (D) { const s = this.stats(e); q = Math.max(q * 0.2, q - (ranged ? s.arm[1] : s.arm[0])); } else if (e.p < 1) q *= 1.5;
+      let q = atk * m; if (D) { const s = this.stats(e), R = this.armes2 ? armure2(D, s) : s.arm; q = Math.max(q * 0.2, q - (ranged ? R[1] : R[0])); } else if (e.p < 1) q *= 1.5;
       const by = src ? src.o : -1; q *= this.rapport(by, e.o); e.hp -= q; e.hitT = this.t;
       if (e.hp <= 0) { if (by >= 0 && by !== e.o) this.players[by].st.kills++; this.kill(e, src); return; }
       if (by !== e.o) { const p = this.players[e.o]; if (this.t - (p.alarm || -99) > 12 && by >= 0) this.ev.push({ k: 'alarm', o: e.o, x: e.x, z: e.z }); p.alarm = this.t; p.ax = e.x; p.az = e.z; if (by >= 0) p.foe = by; }
@@ -121,9 +121,9 @@ const FORCE = { tresfacile: [0.45, 1.7], facile: [0.65, 1.4], normal: [0.85, 1.1
 }
 /* ce que l'interface dit de l'arme d'une troupe */
 const DIT_CIBLE = { pied: 'l’infanterie', cheval: 'la cavalerie', leger: 'les véhicules', blinde: 'les chars', siege: 'les engins de siège', nef: 'les navires', acier: 'les navires', hutte: 'les bâtiments', bat: 'les bâtiments', fort: 'les fortifications' };
-const FORT_CONTRE = { lame: ['siege'], charge: ['siege'], pique: ['cheval'], javeline: [], fleche: ['pied'], feu: ['nef', 'bat'], balle: ['pied'], precision: ['pied'], mitraille: ['pied', 'cheval'], debord: ['pied', 'leger'], grenade: ['cheval', 'siege'], antichar: ['blinde', 'leger'], portable: ['blinde', 'leger'], char: ['leger', 'blinde'], belier: ['bat', 'fort'], mortier: ['bat', 'fort'], pierre: ['bat', 'siege'], canon: ['bat', 'siege'], obus: ['pied', 'bat'], siege: ['bat', 'fort'], solsol: ['bat', 'fort'], bordee: ['nef', 'bat'], marine: ['acier'], antinavire: ['acier'], torpille: ['acier'], croisiere: ['bat', 'leger'], bombe: ['bat'], helico: ['leger', 'blinde'], drone: ['leger', 'blinde'], chasse: ['leger', 'blinde'], antiair: [] };
+const FORT_CONTRE = { lame: ['siege'], charge: ['siege'], pique: ['cheval'], javeline: [], fleche: ['pied'], feu: ['nef', 'bat'], balle: ['pied'], precision: ['pied'], mitraille: ['pied', 'cheval'], debord: ['pied', 'leger'], grenade: ['cheval', 'siege'], antichar: ['blinde', 'leger'], portable: ['blinde', 'leger'], char: ['leger', 'blinde'], belier: ['bat', 'fort'], mortier: ['bat', 'fort'], pierre: ['bat', 'siege'], canon: ['bat', 'siege'], obus: ['pied', 'bat'], siege: ['bat', 'fort'], solsol: ['bat', 'fort'], bordee: ['nef', 'bat'], marine: ['acier'], antinavire: ['acier'], torpille: ['acier'], croisiere: ['bat', 'leger'], bombe: ['bat'], helico: ['leger', 'blinde'], drone: ['leger', 'blinde'], chasse: ['bat', 'blinde'], antiair: [] };
 function texteArme(S, e) { // « fort contre… », et ce que l'arme peut toucher dans le ciel
-  if (!S.reel || (e.u && !UD(e).atk) || (!e.u && !BUILDINGS[e.t].atk)) return ''; const a = armeDe(S, e, 'torpille'), c = _coef[a], L = (FORT_CONTRE[a] || []).map((k) => DIT_CIBLE[k]), P = S.players[S.human];
+  if (!S.reel || (e.u && !UD(e).atk) || (!e.u && !BUILDINGS[e.t].atk)) return ''; const a = armeDe(S, e, 'torpille'), c = (S.armes2 ? _coef2 : _coef)[a], L = (FORT_CONTRE[a] || []).map((k) => DIT_CIBLE[k]), P = S.players[S.human];
   const ciel = (P ? P.era : 7) < 6 && !c.avion && !c.helico ? '' : c.avion ? ', touche tout ce qui vole' : c.helico ? ', touche hélicoptères et drones' : ', sans effet sur ce qui vole';
   return (L.length ? ', fort contre ' + L.join(' et ') : '') + (e.u && UD(e).cls === 'nav' && !c.avion ? '' : ciel);
 }

@@ -22,6 +22,7 @@ const ORDRES = {
   rappeler(S, o, ids) { miens(S, o, ids).forEach((v) => { if (UNITS[v.t].nb || S.capPont(v)) S.rappel(v); }); },
   /* bases aériennes (bases.js) : envoyer des appareils du bord, en fabriquer un, faire rentrer des appareils dans un aérodrome ou sur un navire */
   lancer(S, o, id, ids, ord) { const v = S.units.get(id); if (!v || v.o !== o || !S.capPont(v) || !Array.isArray(ids) || !ord || !DEPART[ord.k]) return 0; if (ord.k === 'atk') { const e = S.get(ord.id); return e && S.foe(e.o, o) ? S.lancer(v, ids.slice(0, 20), { k: 'atk', id: e.id }) : 0; } if (!nombre(ord.x) || !nombre(ord.z)) return 0; return S.lancer(v, ids.slice(0, 20), { k: ord.k, x: clamp(ord.x, 1, S.n - 1), z: clamp(ord.z, 1, S.n - 1) }); },
+  armer(S, o, id) { const u = S.units.get(id); return u && u.o === o ? S.armer(u) : 'no'; }, // un missile de croisière de plus à bord (armes.js)
   croisiere(S, o, ids, x, z, id) { if (!nombre(x) || !nombre(z)) return 0; x = clamp(x, 1, S.n - 1); z = clamp(z, 1, S.n - 1); const e = Number.isInteger(id) && id ? S.get(id) : null; if (e && !S.foe(e.o, o)) return 0; let n = 0; for (const u of miens(S, o, ids)) if (S.croisiere(u, x, z, e) === 'ok') n++; return n; },
   charger(S, o, id, x, z) { const v = S.units.get(id); return v && v.o === o && v.t === 'cargo' && S.o.v >= V_CROIS && nombre(x) && nombre(z) ? S.charger(v, clamp(x, 1, S.n - 1), clamp(z, 1, S.n - 1)) : -1; },
   fabriquer(S, o, id, t) { const v = S.units.get(id); return v && v.o === o ? S.fabriquer(v, t) : 'no'; },
