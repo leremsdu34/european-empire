@@ -13,8 +13,8 @@ function surRoute(P, x, z) { // le point du tracé le plus proche : { x, z, s, d
 }
 /* o peut-il s'en prendre à cette route ? '' : oui ; sinon le motif */
 function refusRaid(S, o, r) {
-  if (!S.raidsOk || r.a === o || r.b === o) return 'C’est ta route'; if (S.rel[o][r.a] === 2 || S.rel[o][r.b] === 2) return 'Cette route est celle d’un allié'; if (S.foe(o, r.a) || S.foe(o, r.b)) return '';
-  return S.enPaix() ? 'La paix de départ vous lie encore' : S.heurtsOk ? '' : 'Tu es en paix avec ces deux pays';
+  if (!S.raidsOk || r.a === o || r.b === o) return 'C’est ta route'; if (S.rel[o][r.a] === 2 || S.rel[o][r.b] === 2) return 'Cette route est celle d’un allié'; if ((S.foe(o, r.a) || S.foe(o, r.b)) && (r.tp !== 'air' || S.cielOk)) return '';
+  if (r.tp === 'air') return S.cielOk ? 'Il faut être en guerre avec l’un de ces deux pays pour abattre ses avions' : 'Ces avions sont hors d’atteinte'; return S.enPaix() ? 'La paix de départ vous lie encore' : S.heurtsOk ? '' : 'Tu es en paix avec ces deux pays';
 }
 const raidEnPaix = (S, o, r) => !S.foe(o, r.a) && !S.foe(o, r.b);
 {
