@@ -136,8 +136,8 @@ class Sim {
   near(x, z, r, fn) { const g = this.grid, a0 = Math.floor((x - r) / 4), a1 = Math.floor((x + r) / 4), b0 = Math.floor((z - r) / 4), b1 = Math.floor((z + r) / 4); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = g.get(a * 1000 + b); if (c) for (const u of c) fn(u); } }
   findEnemy(u, r, d, st = u.u ? this.stats(u) : d) {
     let best = null, bs = 1e9; const only = d.onlyBld, mer = estNavire(u), R = this.portee(u, st, d);
-    if (!only) this.near(u.x, u.z, r, (e) => { if (!this.vise(u.o, e) || e.hp <= 0 || (UD(e).cls === 'air' && st.range < 2) || this.horsAtteinte(u, d, e)) return; const q = MM.hypot(e.x - u.x, e.z - u.z); if (q > r) return; if (u.u && estNavire(e) !== mer && UD(u).cls !== 'air' && UD(e).cls !== 'air' && (st.range < 2 || q > R) || (R > st.range && estNavire(e) && q > st.range + 1.5)) return; const s = q - (d.bonus && d.bonus[UD(e).cls] ? 1.5 : 0) + (UD(e).cls === 'work' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
-    if (!best && u.u && !d.ciel) for (const b of this.blds.values()) { if (!this.vise(u.o, b)) continue; const q = this.dist(u, b); if (q > r || (mer && q > R)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
+    if (!only) this.near(u.x, u.z, r, (e) => { if (!this.vise(u.o, e) || e.hp <= 0 || (UD(e).cls === 'air' && st.range < 2) || this.horsAtteinte(u, d, e)) return; const q = MM.hypot(e.x - u.x, e.z - u.z); if (q > r || (d.min && q - 0.55 < d.min)) return; if (u.u && estNavire(e) !== mer && UD(u).cls !== 'air' && UD(e).cls !== 'air' && (st.range < 2 || q > R) || (R > st.range && estNavire(e) && q > st.range + 1.5)) return; const s = q - (d.bonus && d.bonus[UD(e).cls] ? 1.5 : 0) + (UD(e).cls === 'work' ? 1 : 0); if (s < bs) { bs = s; best = e; } });
+    if (!best && u.u && !d.ciel) for (const b of this.blds.values()) { if (!this.vise(u.o, b)) continue; const q = this.dist(u, b); if (q > r || (mer && q > R) || (d.min && q < d.min)) continue; const D = BUILDINGS[b.t], s = q + (D.wall ? 5 : 0) + (D.flat ? 4 : 0) - (D.atk && b.p >= 1 ? 1.5 : 0); if (s < bs) { bs = s; best = b; } }
     return best;
   }
   findRes(kind, x, z, max = 14, u) {
@@ -185,11 +185,15 @@ class Sim {
   }
   engage(u, e, st, d) { // poursuit et frappe ; vrai si la cible n'est plus valable
     if (!e || e.hp <= 0 || !d.atk || !this.hostile(u.o, e) || this.horsAtteinte(u, d, e) || (d.onlyBld && e.u) || (e.u && st.range < 2 && (UD(e).cls === 'air' || (estNavire(e) && !estNavire(u))))) return true;
-    const q = this.dist(u, e), R = d.mis && !estNavire(e) ? this.portee(u, st, d) : st.range; if (q <= R + (u.act ? (AMPLE && st.range > 2 ? 0.7 : 0.25) : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
+    const q = this.dist(u, e), R = d.mis && !estNavire(e) ? this.portee(u, st, d) : st.range; if (d.min && q < d.min) return this.recule(u, e, d, q); if (q <= R + (u.act ? (AMPLE && st.range > 2 ? 0.7 : 0.25) : 0)) { u.path = null; u.mv = 0; this.strike(u, e, st, d); return false; }
     u.act = 0; u.repath = (u.repath || 0) - TICK;
     if (!u.path || u.repath <= 0) { u.repath = e.u ? 0.6 : 3; const ok = this.tient(u, e) || this.gotoEnt(u, e, true); if (!ok && q > R + 2 && u.path.length === 0) return true; }
     if (this.breach(u, st, d)) return false;
     if (this.step(u, st.speed) && (u.fail > 4 || (d.cls !== 'air' && estNavire(u) !== estNavire(e) && (!e.u || UD(e).cls !== 'air') && (estNavire(u) || e.u)))) return true; return false;
+  }
+  recule(u, e, d, q) { // trop près pour ce tir : sur ordre du joueur, la pièce s'écarte puis tire ; d'elle-même, elle change de cible
+    const o = u.ord; if (o.k !== 'atk' || o.auto || u.rec > this.t) return true; u.rec = this.t + 12; const L = MM.hypot(u.x - e.x, u.z - e.z) || 1, k = d.min - q + 1.2, c = (v) => clamp(v, 1.5, this.n - 1.5);
+    const x = c(u.x + ((u.x - e.x) / L) * k), z = c(u.z + ((u.z - e.z) / L) * k); u.next = [{ k: 'atk', id: e.id }, ...(u.next || [])]; this.set(u, { k: 'move', x, z }); return false;
   }
   breach(u, st, d) { // un mur ennemi barre la route : on l'abat
     const P = u.path; if (d.cls === 'air' || d.cls === 'nav' || d.ciel || !P || u.pi >= P.length) return false; const a = P[u.pi], L = MM.hypot(a[0] - u.x, a[1] - u.z); if (!L) return false;
@@ -326,7 +330,7 @@ class Sim {
   applyFx(p, fx) { const mine = [...this.units.values(), ...this.blds.values()].filter((e) => e.o === p.i), r = mine.map((e) => e.hp / this.maxHp(e)); for (const [k, v, op] of fx) p.mods[k] = op === 'mul' ? p.mods[k] * v : p.mods[k] + v; mine.forEach((e, i) => { e.hp = r[i] * this.maxHp(e); }); }
   tickShots() {
     for (const s of this.shots) { s.t += TICK; const e = s.tid ? this.get(s.tid) : null; if (e && e.u && (!s.splash || UD(e).cls === 'air')) { s.tx = e.x; s.tz = e.z; } if (s.t < s.T) continue; s.dead = true; const src = this.get(s.sid) || { o: s.so, x: s.sx, z: s.sz };
-      if (s.splash) { this.ev.push({ k: 'boom', x: s.tx, z: s.tz }); const hit = []; this.near(s.tx, s.tz, s.splash + 0.5, (u) => { if (this.vise(s.so, u) && MM.hypot(u.x - s.tx, u.z - s.tz) < s.splash) hit.push(u); }); hit.forEach((u) => this.damage(src, u, s.atk, true, 'siege', s.bonus)); const b = this.blds.get(this.world.occ[Math.floor(s.tz) * this.n + Math.floor(s.tx)]); if (b && (this.revu ? this.hostile(s.so, b) : this.foe(b.o, s.so))) this.damage(src, b, s.atk, true, 'siege', s.bonus); }
+      if (s.splash) { this.ev.push({ k: 'boom', x: s.tx, z: s.tz }); const hit = []; this.near(s.tx, s.tz, s.splash + 0.5, (u) => { if (this.vise(s.so, u) && MM.hypot(u.x - s.tx, u.z - s.tz) < s.splash) hit.push(u); }); hit.forEach((u) => this.damage(src, u, s.atk * this.souffle(s, u), true, 'siege', s.bonus)); const b = this.blds.get(this.world.occ[Math.floor(s.tz) * this.n + Math.floor(s.tx)]); if (b && (this.revu ? this.hostile(s.so, b) : this.foe(b.o, s.so))) this.damage(src, b, s.atk, true, 'siege', s.bonus); }
       else if (e && this.hostile(s.so, e)) { if (s.k === 'shell' || s.k === 'rocket' || s.k === 'torpille') this.ev.push({ k: 'boom', x: s.tx, z: s.tz, s: 0.5 }); this.damage(src, e, s.atk, true, s.cls, s.bonus); this.ev.push({ k: 'arrowhit', x: s.tx, z: s.tz }); } }
     this.shots = this.shots.filter((s) => !s.dead);
   }

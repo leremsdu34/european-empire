@@ -52,7 +52,15 @@ const ARMES3 = {
   roquettes: { pied: 2.2, cheval: 2.2, leger: 3.2, blinde: 1.3, moyen: 2.1, siege: 3.2, piece: 3.2, nef: 2.8, acier: 1.4, hutte: 7.2, bat: 6, fort: 4.9, avion: 0, helico: 0 },
 };
 const _coef3 = { ..._coef2 }; for (const a in ARMES3) _coef3[a] = { ..._coef2[a], ...ARMES3[a] };
-const coefDe = (S, a, c) => (S.armes3 ? _coef3 : S.armes2 ? _coef2 : _coef)[a][c];
+/* quatrième réglage (v >= V_BALISTIQUE) : mortier d'infanterie et canon automoteur ; le mortier de siège des époques 4 et 5 garde sa force contre les murs */
+const ARMES4 = {
+  mortier: { pied: 2.7, cheval: 2, hutte: 13, bat: 11, fort: 8 },
+  mortierleger: { pied: 4.4, cheval: 3.3, leger: 1.8, moyen: 0.5, blinde: 0.2, siege: 3, piece: 3, nef: 0.8, acier: 0.3, hutte: 7, bat: 4.2, fort: 1.8, avion: 0, helico: 0 },
+  lourd: { pied: 1.3, cheval: 1.4, leger: 1.9, moyen: 1.2, blinde: 0.8, siege: 2, piece: 2, nef: 1.8, acier: 1, hutte: 6, bat: 5.4, fort: 5.4, avion: 0, helico: 0 },
+};
+const _coef4 = { ..._coef3 }; for (const a in ARMES4) _coef4[a] = { ..._coef3[a], ...ARMES4[a] };
+const SOUFFLE = 0.55; // part des dégâts au bord de l'explosion ; tout au centre
+const coefDe = (S, a, c) => (S.armes4 ? _coef4 : S.armes3 ? _coef3 : S.armes2 ? _coef2 : _coef)[a][c];
 function cible2(e, c) { if (c === 'siege' && e.e > 4) return 'piece'; return c === 'moyen' && e.e === 5 ? 'leger' : c; } // l'automobile blindée de 1910 n'a que quelques millimètres de tôle
 const armure2 = (D, s) => (D.cls === 'siege' && !s.camp ? [Math.min(2, s.arm[0]), D.eng || D.proj && D.id === 'belier' ? Math.min(3, s.arm[1]) : s.arm[1]] : s.arm); // camions lanceurs et mortiers : aucun blindage
 const GRAND_NAVIRE = 1.6; // plus de canons, plus de missiles : le grand navire frappe plus fort que le petit
@@ -69,7 +77,9 @@ const MISSILE = { gold: 320, petrole: 90, T: 40, bord: 2, total: 6, force: 3, so
   const P = Sim.prototype, { croiseur, croisiere } = P;
   Object.defineProperty(P, 'armes2', { get() { return this.o.v >= V_ARMES || !!this.o.sw; } });
   Object.defineProperty(P, 'armes3', { get() { return aCalibre(this.o); } });
+  Object.defineProperty(P, 'armes4', { get() { return aBalistique(this.o); } });
   Object.assign(P, {
+    souffle(s, u) { return this.armes4 ? 1 - (1 - SOUFFLE) * Math.min(1, MM.hypot(u.x - s.tx, u.z - s.tz) / s.splash) : 1; },
     reglage(p) { return (this.armes2 && this.machine(p.i) && DIFF2[this.o.diff]) || DIFF[this.o.diff]; },
     croiseur(u) { return croiseur.call(this, u) || (this.armes2 && u.t === 'trebuchet' && u.e > 6); }, // la batterie de missiles sol-sol en tire aussi : même un pays sans mer en dispose
     missiles(u) { return (u.mi ?? (u.t === 'trebuchet' ? 0 : 1)) + (u.mt && this.t >= u.mt ? 1 : 0); }, // un sous-marin ou une frégate sort du port avec un missile
@@ -85,7 +95,7 @@ const MISSILE = { gold: 320, petrole: 90, T: 40, bord: 2, total: 6, force: 3, so
       if (u.mt && this.t >= u.mt) u.mt = 0; u.mi = n - 1; const s = this.shots[this.shots.length - 1]; s.atk = Math.round(s.atk * MISSILE.force * (u.t === 'trebuchet' ? MISSILE.sol / CROIS.navire : 1)); return r;
     },
   });
-  const load = Sim.load; Sim.load = function (...a) { const S = load.apply(this, a); if (S && S.o.v < V_ARMES) { S.o.sw = 1; } if (S && S.o.v < V_CALIBRE) { S.o.sk = 1; regime(S.o); } return S; }; // sauvegardes solo
+  const load = Sim.load; Sim.load = function (...a) { const S = load.apply(this, a); if (S && S.o.v < V_ARMES) { S.o.sw = 1; } if (S && S.o.v < V_CALIBRE) S.o.sk = 1; if (S && S.o.v < V_BALISTIQUE) { S.o.sj = 1; regime(S.o); } return S; }; // sauvegardes solo
 }
 
 /* ---------- l'aviation d'un ordinateur ---------- */
