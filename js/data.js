@@ -257,8 +257,11 @@ const V_SOINS = 39; // première option de partie de l'hôpital de campagne éla
 const aSoins = (o) => o.v >= V_SOINS || !!o.ss;
 const V_TERRE = 31; // première option de partie de la base militaire qui forme toute l'armée de terre, et du radar fixe (garnison.js)
 const estPort = (t) => t === 'port' || t === 'portmil';
+/* parties v >= V_CALIBRE (o.sk : partie solo plus ancienne reprise) : chaque arme frappe selon son calibre ; réglages dans armes.js */
+const V_CALIBRE = 54, aCalibre = (o) => o.v >= V_CALIBRE || !!o.sk, _calibres = Array.from({ length: 8 }, () => [{}, {}]);
+let CALIBRE = false;
 let AMPLE = false, GRAND = false, REGIME = 0, _uf = {}, _ud = {}; const _regimes = [[_uf, _ud], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}], [{}, {}]], SUR_REGIME = []; // SUR_REGIME : ce que d'autres fichiers changent quand on passe d'une partie ancienne à une nouvelle
-const regime = (o) => { const a = aSoins(o) ? 7 : o.v >= V_TERRE ? 6 : o.v >= V_GARNISON ? 5 : o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0; if (a !== REGIME) { REGIME = a; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = _regimes[a]; for (const fn of SUR_REGIME) fn(a > 2, a); } };
+const regime = (o) => { const a = aSoins(o) ? 7 : o.v >= V_TERRE ? 6 : o.v >= V_GARNISON ? 5 : o.v >= V_BASES ? 4 : o.v >= 20 ? 3 : o.v >= 18 ? 2 : o.v >= 12 ? 1 : 0, k = aCalibre(o); if (a !== REGIME || k !== CALIBRE) { REGIME = a; CALIBRE = k; AMPLE = a > 0; GRAND = a > 1; [_uf, _ud] = (k ? _calibres : _regimes)[a]; for (const fn of SUR_REGIME) fn(a > 2, a); } };
 /* unité que ce bâtiment sait former dans cette partie : v, première option de partie qui la connaît ; aussi, autres unités formées par le bâtiment */
 const formable = (o, t, b, era = 7) => !!UNITS[t] && (UNITS[t].from === b || !!(BUILDINGS[b].aussi && BUILDINGS[b].aussi.includes(t)) || !!(era > 6 && BUILDINGS[b].blindes && BUILDINGS[b].blindes.includes(t))) && (!(UNITS[t].v > (o.v || 0)) || (UNITS[t].v === V_SOINS && aSoins(o)));
 const V18 = { // ce que les parties v >= 18 changent aux unités contemporaines ; clé : type, puis peuple s'il est seul concerné
@@ -276,6 +279,10 @@ function allonge(d, era) { // d : définition toute neuve d'une unité
   if (!d.proj || d.range < 2.5) return; const k = d.cls === 'air' || d.cls === 'nav' ? 1.25 : d.cls === 'siege' ? Math.min(1.4, ALLONGE[era]) : ALLONGE[era];
   d.range = Math.round(d.range * k * 10) / 10; d.los = Math.max(d.los, Math.round((d.cls === 'siege' ? d.los * 1.25 : d.range * 1.15 + 0.6) * 10) / 10);
 }
+function calibre(d) { // d : définition toute neuve d'une unité
+  if (d.id === 'belier' && d.proj) { d.onlyBld = false; d.splash = 1.1; d.desc = 'Obus à tir courbe : bâtiments et troupes à pied, à zone d’effet. Presque sans effet sur les blindés.'; }
+  else if (d.id === 'mangonneau' && d.proj === 'rocket') { d.arme = 'roquettes'; d.rate = 8; d.splash = 1.5; d.desc = 'Une salve couvre toute une zone : ravage les troupes à découvert et les bâtiments, longue à recharger. Peu efficace contre les chars.'; }
+}
 const puis = (b, n) => { let r = 1; for (let i = 0; i < n; i++) r *= b; return r; }; // puissance entière, au même résultat sur tous les appareils
 function UF(t, era, f) { // définition complète d'une unité à une époque, pour une civilisation
   const k = t + era + (t === 'garde' || UNITS[t].pays || UNITS[t].cls === 'nav' || Math.max(era, UNITS[t].era) > 6 ? f : ''); if (_uf[k]) return _uf[k]; const b = UNITS[t], d = { ...b, bonus: { ...b.bonus } }, base = b.era;
@@ -284,7 +291,7 @@ function UF(t, era, f) { // définition complète d'une unité à une époque, p
   const R7 = Math.max(era, base) > 6 && ((ARSENAL[f] || {})[t] || ARSENAL._[t]);
   if (b.cls === 'nav' && !b.sm && !b.nb) { const e0 = Math.max(era, base); d.m = 'nv|' + t + '|' + e0 + '|' + f; const N = NAVIRES[f] || {}, G = NAVIRES._[t]; for (let e = 0; e <= e0; e++) for (const T of [G[e], N[t] && N[t][e]]) if (T) { d.name = Array.isArray(T) ? T[0] : T; } const T = N[t]; if (T) for (const e in T) if (+e <= e0 && Array.isArray(T[e]) && +e === Math.max(...Object.keys(T).filter((q) => +q <= e0).map(Number))) Object.assign(d, T[e][1]); }
   if (R7) { d.name = R7[0]; d.m = R7[1]; Object.assign(d, R7[2]); }
-  const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; if (GRAND && Math.max(era, base) > 6) Object.assign(d, t === 'sousmarin' && f === 'autriche' ? { desc: b.desc && d.desc + ' ' + V18[t].desc } : V18[t], V18[t + '_' + f]); if (REGIME > 3 && Math.max(era, base) > 6) { const { sousmarin_autriche } = V19; Object.assign(d, V19[t], t === 'sousmarin' && f === 'autriche' ? sousmarin_autriche : V19[t + '_' + f]); if (d.bonus && V19[t] && V19[t].bonus) d.bonus = { ...d.bonus }; } if (AMPLE) allonge(d, Math.max(era, base)); return (_uf[k] = d);
+  const g = Math.max(0, era - base); const X = (R7 && R7[2]) || b; d.hp = Math.round((X.hp ?? b.hp) * puis(1.17, g)); d.atk = Math.round((X.atk ?? b.atk) * puis(1.19, g) * (d.dmg || 1) * 10) / 10; if (b.heal) d.heal = b.heal * puis(1.15, g); d.arm = d.arm.map((a) => a + Math.floor(g / 3)); d.id = t; if (GRAND && Math.max(era, base) > 6) Object.assign(d, t === 'sousmarin' && f === 'autriche' ? { desc: b.desc && d.desc + ' ' + V18[t].desc } : V18[t], V18[t + '_' + f]); if (REGIME > 3 && Math.max(era, base) > 6) { const { sousmarin_autriche } = V19; Object.assign(d, V19[t], t === 'sousmarin' && f === 'autriche' ? sousmarin_autriche : V19[t + '_' + f]); if (d.bonus && V19[t] && V19[t].bonus) d.bonus = { ...d.bonus }; } if (AMPLE) allonge(d, Math.max(era, base)); if (CALIBRE) calibre(d); return (_uf[k] = d);
 }
 /* ce que forme un bâtiment change avec les époques ; avant la première clé, son texte ordinaire */
 const BDESC = {
