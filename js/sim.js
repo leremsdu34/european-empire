@@ -3,6 +3,7 @@
 const TICK = 0.05;
 const ECART = { inf: [1.0, 0.8, 0.62], arch: [1.05, 0.85, 0.72], heal: [0.8, 0.7, 0.6], cav: [1.35, 1.05, 0.85, 0.7], siege: [1.3, 1.05, 0.95], work: [0.5, 0.45, 0.45] }; // distance entre deux escouades : à l'arrêt, en marche, au combat
 function ecart(u) { const d = UD(u); if (AMPLE) return ecartAmple(u, d); return d.avion ? (u.t === 'drone' ? 1.6 : 2.3) : d.eng ? 1.5 : ECART[d.cls]?.[u.t === 'eclaireur' ? 3 : u.act ? 2 : u.mv ? 1 : 0] || 0.55; }
+const V_LOT = 46, REJOINT = 2; // le lot sort en entier après le temps d'une seule unité ; une unité ne rejoint un lot déjà commencé que dans ses deux premières secondes
 const LOT = 5, CASES = 8; // file de production : unités identiques regroupées par 5 sur une case, 8 cases par bâtiment
 function lots(q) { // les cases d'une file : place de la première unité et nombre d'unités
   const r = []; q.forEach((x, i) => { const a = r[r.length - 1], y = q[i - 1]; if (a && x.k === 'u' && y.k === 'u' && x.id === y.id && x.g === y.g && a.n < LOT) a.n++; else r.push({ i, n: 1 }); }); return r;
@@ -114,10 +115,14 @@ class Sim {
   give(u, ord, queue) { if (queue && u.ord.k !== 'idle') { (u.next = u.next || []).push(ord); return; } u.next = null; this.set(u, ord); }
   set(u, ord) { u.ord = ord; u.path = null; u.sub = 0; u.stuck = 0; u.fail = 0; u.act = 0; u.repath = 0; }
   done(u) { if (u.next && u.next.length) this.set(u, u.next.shift()); else this.set(u, { k: 'idle' }); }
-  placesFile(b, id) { // combien d'unités de ce type la file accepte encore
-    if (!(this.o.v >= 16)) return Math.max(0, CASES - b.q.length); const c = lots(b.q), d = c[c.length - 1], z = d && b.q[d.i]; return Math.max(0, CASES - c.length) * LOT + (z && z.k === 'u' && z.id === id ? LOT - d.n : 0);
+  get lotEntier() { return this.o.v >= V_LOT || !!this.o.lo; } // o.lo : partie solo plus ancienne reprise
+  resteLot(b, id) { // places dans le dernier lot de la file pour ce type ; les ordinateurs forment leurs unités une à une, comme avant
+    const c = lots(b.q), d = c[c.length - 1], z = d && b.q[d.i]; if (!z || z.k !== 'u' || z.id !== id) return 0; return this.lotEntier && (this.players[b.o].ai || !z.g || (!d.i && z.t > REJOINT)) ? 0 : LOT - d.n;
   }
-  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || !this.placesFile(b, id) || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); const L = lots(b.q), d = L[L.length - 1], z = d && b.q[d.i], g = !z ? 1 : z.k === 'u' && z.id === id && d.n < LOT ? z.g : (z.g || 0) + 1; b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time, c, g }); return 'ok'; }
+  placesFile(b, id) { // combien d'unités de ce type la file accepte encore
+    if (!(this.o.v >= 16)) return Math.max(0, CASES - b.q.length); return Math.max(0, CASES - lots(b.q).length) * LOT + this.resteLot(b, id);
+  }
+  train(b, id) { const p = this.players[b.o], c = this.cost(p, 'u', id); if (b.p < 1 || !this.placesFile(b, id) || p.era < UNITS[id].era) return 'no'; if (!this.can(p, c)) return 'res'; this.pay(p, c); const z = b.q[b.q.length - 1], g = !z ? 1 : this.resteLot(b, id) ? z.g : (z.g || 0) + 1; b.q.push({ k: 'u', id, t: 0, T: UF(id, p.era, p.f).time, c, g }); return 'ok'; }
   techState(p, id) { const t = TECHS[id]; if (t.neuf && !this.cles) return 'hidden'; if (p.tech[id] === 2) return 'done'; if (p.tech[id] === 1) return 'busy'; if (t.req && p.tech[t.req] !== 2) return 'hidden'; if (p.era < t.era) return 'era'; return 'ok'; }
   research(b, id) { const p = this.players[b.o]; if (b.p < 1 || this.techState(p, id) !== 'ok') return 'no'; const c = this.cost(p, 'tech', id); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.tech[id] = 1; b.q.push({ k: 'tech', id, t: 0, T: TECHS[id].time, c }); return 'ok'; }
   advance(b) { const p = this.players[b.o], e = p.era + 1; if (b.p < 1 || !ERAS[e] || p.aging || !this.eraReady(p)) return 'no'; const c = this.cost(p, 'era', e); if (!this.can(p, c)) return 'res'; this.pay(p, c); p.aging = 1; b.q.push({ k: 'era', id: e, t: 0, T: ERAS[e].time, c }); return 'ok'; }
@@ -127,7 +132,7 @@ class Sim {
   /* ---------- géométrie ---------- */
   free(x, z, o) { const i = Math.floor(x), j = Math.floor(z), w = this.world; return w.inside(i, j) && !!w.pass(j * w.n + i, o, this.own); }
   dist(u, e) { if (e.u) return MM.hypot(u.x - e.x, u.z - e.z) - 0.55; const dx = Math.max(e.i - u.x, 0, u.x - e.i - e.s), dz = Math.max(e.j - u.z, 0, u.z - e.j - e.s); return MM.hypot(dx, dz) - 0.25; }
-  freeSpot(b, tx, tz) { let best = null, bd = 1e9; for (let r = 1; r < 6 && !best; r++) for (let i = b.i - r; i < b.i + b.s + r; i++) for (let j = b.j - r; j < b.j + b.s + r; j++) { if (i >= b.i - r + 1 && i < b.i + b.s + r - 1 && j >= b.j - r + 1 && j < b.j + b.s + r - 1) continue; if (!this.free(i + 0.5, j + 0.5, b.o)) continue; const d = MM.hypot(i + 0.5 - tx, j + 0.5 - tz); if (d < bd) { bd = d; best = [i + 0.5, j + 0.5]; } } return best || [b.x, b.z]; }
+  freeSpot(b, tx, tz, pris) { let best = null, bd = 1e9; for (let r = 1; r < 6 && !best; r++) for (let i = b.i - r; i < b.i + b.s + r; i++) for (let j = b.j - r; j < b.j + b.s + r; j++) { if (i >= b.i - r + 1 && i < b.i + b.s + r - 1 && j >= b.j - r + 1 && j < b.j + b.s + r - 1) continue; if (!this.free(i + 0.5, j + 0.5, b.o) || (pris && pris.some((c) => c[0] === i + 0.5 && c[1] === j + 0.5))) continue; const d = MM.hypot(i + 0.5 - tx, j + 0.5 - tz); if (d < bd) { bd = d; best = [i + 0.5, j + 0.5]; } } return best || [b.x, b.z]; }
   near(x, z, r, fn) { const g = this.grid, a0 = Math.floor((x - r) / 4), a1 = Math.floor((x + r) / 4), b0 = Math.floor((z - r) / 4), b1 = Math.floor((z + r) / 4); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const c = g.get(a * 1000 + b); if (c) for (const u of c) fn(u); } }
   findEnemy(u, r, d, st = u.u ? this.stats(u) : d) {
     let best = null, bs = 1e9; const only = d.onlyBld, mer = estNavire(u), R = this.portee(u, st, d);
@@ -295,15 +300,20 @@ class Sim {
     if (b.p < 1) return; const D = BUILDINGS[b.t], p = this.players[b.o]; if (this.o.v >= V_BASES && b.t === 'aerodrome' && !b.dot) this.dotation(b);
     if (D.atk) { b.cd -= TICK; if (b.cd <= 0) { const st = this.stats(b); b.cd = 0.4; let best = null, bd = st.range + b.s / 2; this.near(b.x, b.z, bd, (e) => { if (!this.vise(b.o, e) || e.hp <= 0 || this.cachee(e, b.o) || this.abrite(e) || (this.tirVain && this.tirVain(b, e))) return; const q = MM.hypot(e.x - b.x, e.z - b.z); if (q < bd) { bd = q; best = e; } }); if (best) { b.cd = D.rate; this.fire(b, best, st, D); } } }
     if (b.t === 'grandcairn' && p.alive) { p.wonder = (p.wonder || 0) + TICK; }
-    const q = b.q[0]; if (!q) return;
-    if (q.k === 'u') { const need = UNITS[q.id].pop || 1; if (p.pop + need > Math.min(p.cap, this.popMax())) { b.block = 1; if (q.t < q.T) q.t = Math.min(q.T, q.t + TICK); return; } b.block = 0; }
-    q.t += TICK * (p.mods.eco > 1 ? 1.1 : 1) * (q.k === 'u' ? p.mods.train : 1) * (this.sansCourant(p) ? 0.5 : 1); if (q.t < q.T) return; b.q.shift();
+    const pris = []; while (this.tickFile(b, D, p, pris)); // un lot entier sort dans le même pas
+  }
+  tickFile(b, D, p, pris) { // vrai tant que le lot commencé a encore une unité prête
+    const q = b.q[0]; if (!q) return false;
+    if (q.k === 'u') { const need = UNITS[q.id].pop || 1; if (p.pop + need > Math.min(p.cap, this.popMax())) { b.block = 1; if (q.t < q.T) q.t = Math.min(q.T, q.t + TICK); return false; } b.block = 0; }
+    q.t += TICK * (p.mods.eco > 1 ? 1.1 : 1) * (q.k === 'u' ? p.mods.train : 1) * (this.sansCourant(p) ? 0.5 : 1); if (q.t < q.T) return false; b.q.shift();
+    const s2 = b.q[0], suite = this.lotEntier && q.k === 'u' && !!s2 && s2.k === 'u' && !!q.g && s2.g === q.g && s2.id === q.id; if (suite) s2.t = s2.T;
     if (q.k === 'u') {
-      const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9), u = this.addUnit(q.id, b.o, s[0], s[1]); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id }); if (this.o.v >= V_BASES && b.t === 'aerodrome') this.garer(u, b);
+      const mer = UNITS[q.id].cls === 'nav', s = (mer && this.placeMer(b, b.rx ?? b.x, b.rz ?? b.z, pris)) || this.freeSpot(b, b.rx ?? b.x, b.rz ?? b.z + 9, pris), u = this.addUnit(q.id, b.o, s[0], s[1]); if (this.lotEntier) pris.push(s); this.ev.push({ k: 'trained', o: b.o, t: q.id, x: s[0], z: s[1], id: u.id }); if (this.o.v >= V_BASES && b.t === 'aerodrome') this.garer(u, b);
       if (mer) this.lance(b, u); else if (UD(u).coupe) { const q = this.world.res[b.rr], r = q && q.kind === 'tree' ? q : this.findRes('tree', b.rx ?? b.x, b.rz ?? b.z, 26, u); if (r) this.set(u, { k: 'gather', id: r.id, kind: 'tree' }); else if (b.rx !== undefined) this.set(u, { k: 'move', x: b.rx, z: b.rz }); } else if (b.rr && u.t === 'colon') { const r = this.world.res[b.rr]; if (r) this.set(u, { k: 'gather', id: r.id, kind: r.kind }); } else if (b.rf && u.t === 'colon' && this.blds.get(b.rf)) this.set(u, { k: 'farm', id: b.rf }); else if (b.rx !== undefined) this.set(u, { k: u.t === 'colon' ? 'move' : 'amove', x: b.rx, z: b.rz });
     } else if (q.k === 'tech') { p.tech[q.id] = 2; this.applyFx(p, TECHS[q.id].fx); this.ev.push({ k: 'tech', o: b.o, id: q.id }); }
     else if (q.k === 'mod') this.modernise(b, q);
     else { this.promote(p, q.id); this.don(p); p.aging = 0; this.ev.push({ k: 'era', o: b.o, e: q.id, x: b.x, z: b.z }); }
+    return suite;
   }
   confie(i, oui) { // en ligne : l'ordinateur garde le peuple d'un joueur parti, sans engager de guerre en son nom, puis le lui rend
     const p = this.players[i], D = DIFF[this.o.diff]; if (!p || p.ai === !!oui) return; p.ai = !!oui; p.garde = oui ? 1 : 0; if (oui) p.a = { wave: D.wave, next: Math.max(D.first, this.t + D.rythme), spot: {} };
@@ -343,3 +353,4 @@ class Sim {
 function turn(a, b, k) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
 function rle(a) { const o = []; let i = 0; while (i < a.length) { let j = i; const v = a[i] ? 1 : 0; while (j < a.length && (a[j] ? 1 : 0) === v) j++; o.push(j - i); if (!i && v) o.unshift(0); i = j; } return o; }
 function unrle(o, a) { let i = 0, v = 0; for (const c of o) { a.fill(v, i, i + c); i += c; v = 1 - v; } }
+{ const f = Sim.load; Sim.load = function (...a) { const S = f.apply(this, a); if (S && S.o.v < V_LOT) S.o.lo = 1; return S; }; } // sauvegardes solo
