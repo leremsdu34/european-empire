@@ -6,6 +6,14 @@ Object.assign(ORDRES, {
     const n = (v) => clamp(Math.round((nombre(v) ? v : 100) / 25) * 25, 25, 500), c = { gr: d.gr, give: n(d.give), tr: d.tr, take: n(d.take), tp: d.tp, ry: d.ry, du: d.du }, v = Number.isInteger(sauf) && routesDe(S, o).find((q) => q.id === sauf && (q.a === a || q.b === a));
     const r = dipRoute(S, o, a, c, v ? v.id : 0); if (S.o.hum) S.ev.push({ k: 'dit', a: o, de: a, r }); return r;
   },
+  /* soldats contre une route : c, un convoi à prendre en chasse, sinon le point x, z à couper */
+  attaquerRoute(S, o, ids, id, c, x, z) {
+    const r = (S.accords || []).find((q) => q.id === id); if (!r || refusRaid(S, o, r)) return 0; const v = c && r.cv.find((q) => q.id === c), mer = r.tp === 'mer'; if (r.tp === 'air' || (!v && (r.mort || !r.P || !routeSol(r) || !nombre(x) || !nombre(z)))) return 0; const q = v ? null : surRoute(r.P, x, z);
+    let L = miens(S, o, ids).filter((u) => UD(u).atk && UD(u).cls !== 'work' && UD(u).cls !== 'air' && estNavire(u) === mer && !u.gar); if (raidEnPaix(S, o, r)) L = L.slice(0, RAID.max); for (const u of L) S.give(u, v ? { k: 'raid', r: id, c } : { k: 'sabote', r: id, x: q.x, z: q.z }); return L.length;
+  },
+  reparerRoute(S, o, ids, id, b) { // ids vide : les villageois les plus proches
+    const r = routesDe(S, o).find((q) => q.id === id); if (!r || !S.raidsOk || !r.br || !r.br.length) return 0; if (!Array.isArray(ids) || !ids.length) return S.envoieReparer(o, r, 3); const v = r.br.find((q) => q.id === b) || coupure(r) || r.br[0], L = miens(S, o, ids).filter((u) => u.t === 'colon'); for (const u of L) S.give(u, { k: 'refait', r: id, b: v.id }); return L.length;
+  },
   rompreRoute(S, o, id) { const r = routesDe(S, o).find((q) => q.id === id); if (!r) return 'no'; const b = r.a === o ? r.b : r.a; addOp(S, b, o, r.fin ? -10 : -5); S.finRoute(r, 'rompue', o); return 'ok'; },
 });
-{ const f = empreinte; empreinte = function (S) { let h = f(S); for (const r of S.accords || []) { h = Math.imul(h ^ r.id, 16777619); h = Math.imul(h ^ (r.n * 8 + r.cv.length), 16777619); for (const c of r.cv) h = Math.imul(h ^ Math.round(c.s * 1000), 16777619); } return h >>> 0; }; }
+{ const f = empreinte; empreinte = function (S) { let h = f(S); for (const r of S.accords || []) { h = Math.imul(h ^ r.id, 16777619); h = Math.imul(h ^ (r.n * 8 + r.cv.length), 16777619); for (const b of r.br || []) h = Math.imul(h ^ (b.id + Math.round(b.n * 100)), 16777619); for (const c of r.cv) h = Math.imul(h ^ Math.round(c.s * 1000), 16777619); } return h >>> 0; }; }

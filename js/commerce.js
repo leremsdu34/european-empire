@@ -31,6 +31,7 @@ const dureeTxt = (s) => (s ? s / 60 + ' min' : 'sans limite'), rythmeTxt = (s) =
   };
   for (const v in T) Object.assign(VOICES[v], T[v]);
 }
+const allure = (c) => Math.min(c.v, c.lim ?? 99); // vitesse du moment : une brèche l'arrête (commerce_raids.js)
 const routesDe = (S, i) => (S.accords || []).filter((r) => !r.mort && (i === undefined || r.a === i || r.b === i));
 const maxRoutes = (p) => 2 + Math.floor(p.era / 2);
 const capRoute = (S, a, b, tp) => { const T = TRANSPORTS[tp], e = Math.min(S.players[a].era, S.players[b].era); return e < T.era ? 0 : T.cap[e]; };
@@ -84,7 +85,7 @@ const resRoute = (S, a, b) => RES.concat(S.cles ? CLES.filter((k) => cleUtile(S.
         if (!r.mort && r.fin && this.t >= r.fin) this.finRoute(r, 'terme');
         if (!r.mort && this.t >= r.next) { r.next = this.t + r.ry; if (r.cv.length < MAX_CONVOIS) this.departRoute(r); }
         for (const c of r.cv) {
-          c.s = Math.min(c.l, c.s + c.v); c.ts = this.t; if (r.tp !== 'air' && this.pille(r, c)) { c.out = 1; continue; } if (c.s < c.l) continue;
+          c.s = Math.min(c.l, c.s + allure(c)); c.ts = this.t; if (r.tp !== 'air' && this.pille(r, c)) { c.out = 1; continue; } if (c.s < c.l) continue;
           if (!c.re) { q[c.wr] += c.w; c.re = 1; c.s = 0; const n = Math.floor(Math.min(r.take, dispo(q, r.tr))); c.wr = r.tr; if (n < r.take * 0.5) { c.w = 0; if (!r.mort) { r.mb++; this.ev.push({ k: 'route', f: 'manque', r, o: r.b }); if (r.mb >= MANQUES) { addOp(this, r.a, r.b, -12); this.finRoute(r, 'defaut', r.b); } } } else { charge(q, r.tr, n); c.w = n; r.mb = 0; c.va += n * VALEUR[r.tr]; } }
           else { c.out = 1; p[c.wr] += c.w; r.n++; const g = c.w ? this.gainRoute(c) : 0; p.gold += g; q.gold += g; addOp(this, r.a, r.b, 1.5); addOp(this, r.b, r.a, 1.5); this.ev.push({ k: 'route', f: 'livre', r, g, x: c.P[0][0], z: c.P[0][1] }); }
         }
