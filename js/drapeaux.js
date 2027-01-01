@@ -12,6 +12,7 @@ const MONUMENTS = { // époque où il apparaît : [image, légende]
   autriche: { 0: ['mondsee', 'les maisons sur pilotis de Mondsee'], 2: ['heidentor', 'la Heidentor de Carnuntum'], 3: ['stephansdom', 'la cathédrale Saint-Étienne de Vienne'], 5: ['schonbrunn', 'le château de Schönbrunn'], 7: ['stephansdom', 'la cathédrale Saint-Étienne de Vienne'] },
   russie: { 0: ['kostenki', 'les huttes en os de mammouth de Kostienki'], 2: ['diakovo', 'le village fortifié de Diakovo'], 3: ['novgorod', 'Sainte-Sophie de Novgorod'], 4: ['basile', 'Saint-Basile, à Moscou'], 5: ['hiver', 'le palais d’Hiver'], 7: ['spasskaia', 'le Kremlin de Moscou'] },
 };
+const paysEtNom = (p) => { const n = FACTIONS[p.f].name, s = stateName(p); return s === n ? n : n + ' (' + s + ')'; }; // le pays d'abord, puis son nom du moment
 const monumentDe = (p) => { const M = MONUMENTS[p.f]; let w = null; if (M) for (const e in M) if (+e <= p.era) w = M[e]; return w; };
 const drapeau = (() => {
   const R = (c, x = 0, y = 0, w = 54, h = 36) => '<path fill="' + c + '" d="M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'z"/>', T = (d, c, l) => '<path fill="none" stroke="' + c + '" stroke-width="' + l + '" d="' + d + '"/>';
