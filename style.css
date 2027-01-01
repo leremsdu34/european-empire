@@ -144,3 +144,4 @@ kbd{display:inline-block;min-width:20px;padding:0 5px;border-radius:5px;backgrou
 @media(orientation:portrait){#tr{flex:none;flex-wrap:wrap;width:100px;align-content:start}#res{min-width:0}#disc,#sigm{top:calc(118px + var(--st))}.tab #tr{width:120px}.tab #disc,.tab #sigm{top:calc(136px + var(--st))}}
 @media(max-height:430px) and (orientation:landscape){#disc{top:calc(4px + var(--st));right:calc(200px + var(--sr))}#disc .fil{height:76px}.dt{margin-bottom:4px}#sigm{top:calc(54px + var(--st))}}
 .tab #hud:has(#amis:not([hidden])) #side{top:calc(78px + var(--st))}@media(orientation:portrait){.tab #hud:has(#amis:not([hidden])) #side{top:calc(140px + var(--st))}}
+@media(max-height:430px) and (orientation:landscape){#grp{position:absolute;right:0;top:100%;margin-top:6px;display:flex;flex-direction:row-reverse;gap:6px}#grp button{width:42px;height:42px}}

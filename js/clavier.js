@@ -60,8 +60,8 @@ Object.assign(UI, {
     if (deux) { const u = a.map((i) => this.S.get(i)); G.look(u.reduce((s, q) => s + q.x, 0) / u.length, u.reduce((s, q) => s + q.z, 0) / u.length); }
   },
   groupes() { // pastilles à droite : toucher pour choisir, deux fois pour y aller, appui long pour remplacer par la sélection
-    const g = $('grp'); if (!G.pc && !G.tab) { if (this.gh !== '') { this.gh = ''; g.innerHTML = ''; } return; } const L = []; for (let n = 1; n < 10; n++) { const a = this.vivants(n); if (a.length) { const c = {}; a.forEach((i) => { const t = this.S.get(i); c[t.t] = (c[t.t] || 0) + 1; }); const t = Object.keys(c).sort((x, y) => c[y] - c[x])[0]; L.push([n, (UNITS[t] ? 'u_' : 'b_') + t, a.length, a.every((i) => this.sel.has(i)) && a.length === this.sel.size]); } }
-    const plus = G.tab && L.length < 9 && this.mine().length > 0 && !L.some((q) => q[3]), h = L.join('|') + plus; if (h === this.gh) return; this.gh = h;
+    const g = $('grp'); const tel = !G.pc && !G.tab, L = []; for (let n = 1; n < 10; n++) { const a = this.vivants(n); if (a.length) { const c = {}; a.forEach((i) => { const t = this.S.get(i); c[t.t] = (c[t.t] || 0) + 1; }); const t = Object.keys(c).sort((x, y) => c[y] - c[x])[0]; L.push([n, (UNITS[t] ? 'u_' : 'b_') + t, a.length, a.every((i) => this.sel.has(i)) && a.length === this.sel.size]); } }
+    const plus = !G.pc && L.length < (tel ? 5 : 9) && (!tel || this.mine().filter(gardien).length > 1) && this.mine().length > 0 && !L.some((q) => q[3]), h = L.join('|') + plus; if (h === this.gh) return; this.gh = h;
     g.innerHTML = L.map(([n, ic_, k, on]) => '<button data-n="' + n + '" class="' + (on ? 'on' : '') + '" aria-label="Groupe ' + n + ', ' + k + '"><img alt="" src="' + (G.R.icons[ic_] || '') + '"><b>' + n + '</b><i>' + k + '</i></button>').join('') + (plus ? '<button data-n="+" class="pl" aria-label="Former un groupe avec la sélection">+</button>' : '');
   },
   /* ---------- souris ---------- */
