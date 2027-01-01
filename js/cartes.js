@@ -49,6 +49,7 @@ Object.assign(UI, {
     U.forEach((L, o) => { if (o !== H && L.length) { trace(L, '#10131c', r + 0.9 * g); trace(L, vif(o), r); } }); if (H >= 0 && U[H].length) { trace(U[H], '#10131c', r + 1.3 * g); trace(U[H], '#fff', r + 0.7 * g); trace(U[H], vif(H), r); } // les tiens, cerclés de blanc
     if (S.t - (this.me.alarm || -99) < 5 && S.t % 0.6 < 0.3) { x.fillStyle = '#ff4a2e'; x.strokeStyle = '#fff'; x.lineWidth = 1.2 * g; x.beginPath(); rond(this.me.ax, this.me.az, 5 * g); x.fill(); x.stroke(); }
     if (this.but2 && S.t >= this.but2.t && S.t - this.but2.t < 4) { x.strokeStyle = '#57e0c8'; x.lineWidth = 1.5 * g; x.beginPath(); rond(this.but2.x, this.but2.z, (3 + (S.t - this.but2.t) % 1 * 4) * g); x.stroke(); }
+    if (this.sigs.length) this.sigMini(x, X, Y, g, Z); // signaux.js
     cadreVue(x, X, Y, Math.pow(e, 0.6), [Z / 2, Z / 2 - 13 * Math.pow(e, 0.6)]);
     if (this.cr) this.cr.dessine(true); // carte des ressources ouverte pendant une partie en ligne
   },

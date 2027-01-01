@@ -45,7 +45,7 @@ class Reseau {
     if (nom === 'ia' || nom === 'quitte') { const i = nom === 'ia' ? (o < 0 ? a[0] : -1) : o; if (!this.abs[i] && this.go.j[i]) { this.abs[i] = 1; S.confie(i, true); if (this.pause === i) this.pause = -1; dit(nom === 'ia' ? 'absent' : 'sorti', i); } return; }
     if (nom === 'retour') { const i = o < 0 ? a[0] : -1; if (this.abs[i]) { this.abs[i] = 0; S.confie(i, false); dit('revenu', i); } return; }
     if (o < 0 || !S.players[o] || this.abs[o]) return;
-    if (nom === 'pause') { this.pause = this.pause >= 0 ? -1 : o; dit('pause', this.pause); return; } if (nom === 'mot') { dit('mot', a[0]); return; }
+    if (nom === 'pause') { this.pause = this.pause >= 0 ? -1 : o; dit('pause', this.pause); return; } if (nom === 'mot' || nom === 'signal') { dit(nom, a); return; }
     if (S.over !== null || !S.players[o].alive || !Object.hasOwn(ORDRES, nom)) return; try { ORDRES[nom](S, o, ...deballe(a)); } catch (e) { this.faute = String(e); } // un ordre malformé échoue de la même façon partout
   }
   /* ---------- un pas de la partie ---------- */
