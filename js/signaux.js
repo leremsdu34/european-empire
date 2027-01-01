@@ -1,5 +1,6 @@
 /* European Empire — entre joueurs, en ligne : discuter et se montrer un endroit de la carte.
-   Affichage seul : rien ici ne change la partie. Messages et signaux voyagent par reseau.js avec les ordres, et chacun décide chez lui s'il doit les voir (pour tous, ou alliés). */
+   Affichage seul : rien ici ne change la partie. Messages et signaux voyagent par reseau.js avec les ordres, et chacun décide chez lui s'il doit les voir (0 pour tous, 1 alliés, 2 un seul joueur).
+   Parler à un joueur se fait dans la Diplomatie, devant son dirigeant, comme avec un pays de l'ordinateur. */
 'use strict';
 const SIGNAUX = { // couleur, texte, dessin
   att: ['#ff5a3c', 'Attaquer ici', '<path fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" d="M4 4l13 13M20 4 7 17M14 20l6-6M4 14l6 6"/>'],
@@ -12,22 +13,26 @@ const svgS = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + SIGNAUX[k][
 const PHRASES = { jeu: ['Attaquons ensemble !', 'Besoin d’aide !', 'J’arrive', 'D’accord', 'Bien joué', 'Merci'], salon: ['Salut !', 'On joue alliés ?', 'Attends-moi', 'C’est bon pour moi'] };
 
 Object.assign(LIGNE, {
-  lus: 0, total: 0, mes: [], seqM: 0, entendus: new Map(),
-  videMots() { this.mots = []; this.lus = this.total = 0; this.mes = []; this.entendus = new Map(); },
-  note(e) { this.mots.push(e); this.total++; if (this.mots.length > 60) this.mots.shift(); if (this.fil) this.fil(); else UI.nonLus(); },
+  mes: [], seqM: 0, entendus: new Map(), cible: 2,
+  videMots() { this.mots = []; this.mes = []; this.entendus = new Map(); this.cible = 2; },
+  note(e) { this.mots.push(e); if (this.mots.length > 80) this.mots.shift(); if (this.fil) this.fil(); UI.nonLus(); },
+  nouveaux() { return this.mots.filter((q) => !q.vu && q.pid !== this.moi.pid); }, // reçus, pas encore lus
   /* ---------- dans la partie ---------- */
   allies() { const N = G.net, S = G.S; return N && S ? N.go.j.map((_, i) => i).filter((i) => i !== N.slot && S.rel[N.slot][i] === 2) : []; },
   melange() { const N = G.net, a = this.allies().length; return !!N && a > 0 && a < N.go.j.length - 1; }, // des alliés et des rivaux parmi les joueurs : il faut choisir à qui l'on parle
   dest() { return this.melange() && !this.aTous ? 1 : 0; },
-  pourMoi(o, d) { const N = G.net, S = N && N.S; return !!S && (o === N.slot || d !== 1 || S.rel[o][N.slot] === 2); },
-  recoitMot([t, d], o) {
-    const N = G.net, m = typeof t === 'string' ? motPropre(t) : ''; if (!N || !m || !this.pourMoi(o, d)) return; const moi = o === N.slot, e = { pid: N.go.j[o].pid, nom: N.nom(o), hex: TEAM[o].hex, t: m, d: d === 1 ? 1 : 0 }; this.note(e); if (moi) return; Snd.play('parchemin'); if (!this.fil) UI.bulle(e, () => UI.ecrire());
+  pourMoi(o, d, a) { const N = G.net, S = N && N.S; return !!S && (o === N.slot || (d === 2 ? a === N.slot : d !== 1 || S.rel[o][N.slot] === 2)); },
+  slotDe(pid) { return G.net ? G.net.go.j.findIndex((q) => q.pid === pid) : -1; },
+  recoitMot([t, d, a], o) { // son dirigeant le dit s'il est devant toi, sinon une bulle mène à lui
+    const N = G.net, m = typeof t === 'string' ? motPropre(t) : ''; if (!N || !m || !this.pourMoi(o, d, a)) return; const e = { pid: N.go.j[o].pid, nom: N.nom(o), hex: TEAM[o].hex, t: m, d: d === 1 || d === 2 ? d : 0, a }; this.note(e); if (o === N.slot) return; Snd.play('parchemin');
+    if (!e.vu) UI.bulle(e, () => UI.versJoueur(o)); else if (UI.tk?.i === o && !UI.tk.m) UI.say(m);
   },
   recoitSignal([k, x, z, d], o) {
     const N = G.net; if (!N || typeof k !== 'string' || !Object.hasOwn(SIGNAUX, k) || !nombre(x) || !nombre(z) || !this.pourMoi(o, d)) return; const n = N.S.n, s = { k, o, x: clamp(x, 0.5, n - 0.5), z: clamp(z, 0.5, n - 0.5), t: performance.now(), nom: o === N.slot ? 'Toi' : N.nom(o) };
-    const e = { pid: N.go.j[o].pid, nom: N.nom(o), hex: TEAM[o].hex, t: SIGNAUX[k][1], d: d === 1 ? 1 : 0, s }; this.note(e); UI.poseSignal(s); if (o === N.slot) return; Snd.play(k === 'att' ? 'clairon' : 'cloche'); if (!this.fil) UI.bulle(e, () => G.look(s.x, s.z));
+    const e = { pid: N.go.j[o].pid, nom: N.nom(o), hex: TEAM[o].hex, t: SIGNAUX[k][1], d: d === 1 ? 1 : 0, s, vu: 1 }; this.note(e); UI.poseSignal(s); if (o === N.slot) return; Snd.play(k === 'att' ? 'clairon' : 'cloche'); UI.bulle(e, () => G.look(s.x, s.z));
   },
-  dire(t) { t = motPropre(t); if (!t) return; if (G.net) G.net.ordre('mot', [t, this.dest()]); else if (this.vue === 'salon' && this.canal) { this.mes.push([++this.seqM, t]); if (this.mes.length > 4) this.mes.shift(); this.note({ pid: this.moi.pid, nom: this.moi.nom, hex: COULEURS[this.moi.col].hex, t, d: 0 }); this.maj(); } },
+  dire(t) { t = motPropre(t); if (!t) return; if (G.net) { const i = UI.tk ? UI.tk.i : -1, d = this.cibles(i).includes(this.cible) ? this.cible : 2; if (i >= 0) G.net.ordre('mot', d === 2 ? [t, 2, i] : [t, d]); } else if (this.vue === 'salon' && this.canal) { this.mes.push([++this.seqM, t]); if (this.mes.length > 4) this.mes.shift(); this.note({ pid: this.moi.pid, nom: this.moi.nom, hex: COULEURS[this.moi.col].hex, t, d: 0 }); this.maj(); } },
+  cibles() { const N = G.net, n = N ? N.go.j.length : 0; return n < 3 ? [2] : this.melange() ? [2, 1, 0] : [2, 0]; }, // à lui, à mes alliés, à tous
   signale(k, x, z) { const N = G.net, t = performance.now(); if (!N || t - (this.sT || -1e4) < 600) return; this.sT = t; N.ordre('signal', [k, Math.round(x * 10) / 10, Math.round(z * 10) / 10, this.dest()]); },
   /* ---------- dans le salon : chacun publie ses derniers messages avec sa présence ---------- */
   ecoute(P) {
@@ -42,28 +47,40 @@ Object.assign(LIGNE, {
 Object.assign(UI, {
   sigs: [], sigDuree: 14, // signaux affichés, et secondes à l'écran
   /* ---------- discussion ---------- */
-  boiteMots(e, phrases) { // remplit e : fil, phrases toutes prêtes, saisie
+  boiteMots(e, phrases, o = {}) { // remplit e : fil, phrases toutes prêtes, saisie ; o.tri : messages à montrer, o.vide : texte sans message, o.suite : après chaque mise à jour
     e.innerHTML = '<div class="fil" role="log" aria-label="Messages"></div><div class="vite">' + phrases.map((t) => '<button type="button" data-v="' + t + '">' + t + '</button>').join('') + '</div><form class="ecr"><input maxlength="140" autocomplete="off" enterkeyhint="send" aria-label="Ton message" placeholder="Ton message"><button class="btn go">Envoyer</button></form>';
     const f = e.querySelector('.fil'), i = e.querySelector('input'), fil = (LIGNE.fil = () => {
-      if (!f.isConnected || !f.offsetParent) { if (LIGNE.fil === fil) LIGNE.fil = null; this.nonLus(); return; } /* fermé, ou salon quitté */ f.textContent = ''; if (!LIGNE.mots.length) f.textContent = 'Écris le premier message.'; LIGNE.lus = LIGNE.total; this.nonLus();
-      for (const q of LIGNE.mots.slice(-30)) { const p = document.createElement('p'), n = document.createElement('b'); n.textContent = q.pid === LIGNE.moi.pid ? 'Toi' : q.nom; n.style.borderColor = hexa(q.hex); p.append(n, q.d ? ' (alliés) ' : ' '); if (q.s) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lieu'; b.style.color = SIGNAUX[q.s.k][0]; b.innerHTML = svgS(q.s.k); b.append(q.t); b.onclick = () => { if (G.S && G.state === 'play') { if (!G.pc) this.fermeMots(); G.look(q.s.x, q.s.z); } }; p.append(b); } else p.append(q.t); f.append(p); } f.scrollTop = 1e6;
+      if (!f.isConnected || !f.offsetParent) { if (LIGNE.fil === fil) LIGNE.fil = null; return; } /* fermé, ou salon quitté */ const L = o.tri ? LIGNE.mots.filter(o.tri) : LIGNE.mots; for (const q of L) q.vu = 1; f.textContent = ''; if (!L.length) f.textContent = o.vide || 'Écris le premier message.';
+      for (const q of L.slice(-30)) { const p = document.createElement('p'), n = document.createElement('b'), a = q.d === 1 ? ' (alliés) ' : q.d === 0 && o.tri && LIGNE.cibles().length > 1 ? ' (à tous) ' : ' '; n.textContent = q.pid === LIGNE.moi.pid ? 'Toi' : q.nom; n.style.borderColor = hexa(q.hex); p.append(n, a); if (q.s) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lieu'; b.style.color = SIGNAUX[q.s.k][0]; b.innerHTML = svgS(q.s.k); b.append(q.t); b.onclick = () => { if (G.S && G.state === 'play') { if (this.tk) this.hang(); G.look(q.s.x, q.s.z); } }; p.append(b); } else p.append(q.t); f.append(p); } f.scrollTop = 1e6; this.nonLus(); if (o.suite) o.suite();
     });
-    e.querySelector('form').onsubmit = (ev) => { ev.preventDefault(); const t = i.value; i.value = ''; if (t.trim()) LIGNE.dire(t); else if (G.net) this.fermeMots(); }; e.querySelector('.vite').onclick = (ev) => { const b = ev.target.closest('button'); if (b) LIGNE.dire(b.dataset.v); };
-    i.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && G.net) { ev.stopPropagation(); this.fermeMots(); } }); fil(); return i;
+    e.querySelector('form').onsubmit = (ev) => { ev.preventDefault(); const t = i.value; i.value = ''; if (t.trim()) LIGNE.dire(t); else if (this.tk) this.hang(); }; e.querySelector('.vite').onclick = (ev) => { const b = ev.target.closest('button'); if (b) LIGNE.dire(b.dataset.v); };
+    i.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && this.tk) { ev.stopPropagation(); this.hang(); } }); fil(); return i;
   },
-  ecrire() { // la partie reste visible et jouable derrière
-    if (!G.net) return; if (!$('modal').hidden) this.close(); this.fermeChoix(); const d = $('disc'); d.hidden = false; d.innerHTML = '<div class="dt"><h2>Discussion</h2>' + this.aQui() + '<button type="button" class="sq" data-x aria-label="Fermer la discussion">' + ic('x') + '</button></div><div></div>'; const i = this.boiteMots(d.lastChild, PHRASES.jeu); $('b-mot').classList.add('on'); if (this.souris) i.focus();
+  humain(i) { const N = G.net; return !!N && i !== N.slot && i >= 0 && i < N.go.j.length; }, // un autre joueur, et non un pays de l'ordinateur
+  repond() { const q = G.net && LIGNE.nouveaux().reverse().find((e) => this.humain(LIGNE.slotDe(e.pid))); if (!q) return false; this.versJoueur(LIGNE.slotDe(q.pid)); return true; }, // un ami t'a écrit : son dirigeant s'avance
+  versJoueur(i) { if (!this.humain(i)) return; if (!$('modal').hidden) this.close(); if (this.mode) this.endPlace(false); this.fermeChoix(); this.talk(i); },
+  ecrire() { // raccourci : celui qui vient d'écrire, sinon le dernier à qui tu as parlé, sinon la liste
+    const N = G.net; if (!N || this.repond()) return; const L = N.go.j.map((_, i) => i).filter((i) => this.humain(i)), i = L.includes(this.parleA) ? this.parleA : L.length === 1 ? L[0] : -1; if (i >= 0) return this.versJoueur(i); if (!$('modal').hidden) this.close(); this.powers();
   },
-  fermeMots() { const d = $('disc'); if (d.hidden) return; d.hidden = true; d.textContent = ''; LIGNE.fil = null; $('b-mot').classList.remove('on'); },
+  parler(i) { // dans l'écran du dirigeant d'un joueur : ce que vous vous êtes dit, et de quoi répondre
+    const pan = $('talk').querySelector('.pan'); if (!pan || pan.classList.contains('route')) return; const nom = G.net.nom(i), pid = G.net.go.j[i].pid, d = document.createElement('div'); d.className = 'conv'; d.innerHTML = '<div class="aq" role="group" aria-label="Destinataires"></div><div class="cv"></div><button type="button" class="autre" hidden></button>'; pan.classList.add('ami'); $('say').after(d);
+    const aq = d.firstChild, autre = d.lastChild, noms = { 1: 'Mes alliés', 0: 'Tous' }; let der = '';
+    const suite = () => { // qui peut entendre, et qui d'autre attend une réponse
+      const C = LIGNE.cibles(); if (!C.includes(LIGNE.cible)) LIGNE.cible = 2; const k = C + '|' + LIGNE.cible; if (k !== der) { der = k; aq.hidden = C.length < 2; aq.textContent = ''; for (const c of C) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c === 2 ? nom : noms[c]; b.setAttribute('aria-pressed', c === LIGNE.cible); b.onclick = () => { LIGNE.cible = c; Snd.play('tap'); LIGNE.fil?.(); }; aq.append(b); } const z = d.querySelector('input'); z.placeholder = ['Écrire à tous', 'Écrire à mes alliés', 'Écrire à ' + nom][LIGNE.cible]; }
+      const q = LIGNE.nouveaux().reverse().find((e) => this.humain(LIGNE.slotDe(e.pid))); autre.hidden = !q; if (q) { autre.textContent = q.nom + ' t’a écrit : ' + q.t; autre.onclick = () => this.versJoueur(LIGNE.slotDe(q.pid)); }
+    };
+    d.addEventListener('pointerdown', (e) => { if (e.target.closest('button') && document.activeElement === d.querySelector('input')) e.preventDefault(); }); // le clavier du téléphone reste ouvert
+    return this.boiteMots(d.children[1], PHRASES.jeu, { vide: 'Écris-lui, ou choisis une phrase.', suite, tri: (q) => (LIGNE.cible === 2 ? q.pid === pid || (q.pid === LIGNE.moi.pid && (q.d !== 2 || q.a === i)) : q.d === LIGNE.cible) });
+  },
   aQui() { return LIGNE.melange() ? '<div class="aq" role="group" aria-label="Destinataires">' + [[1, 'Alliés'], [0, 'Tous']].map(([v, t]) => '<button type="button" data-d="' + v + '" aria-pressed="' + (LIGNE.dest() === v) + '">' + t + '</button>').join('') + '</div>' : '<small>' + (LIGNE.allies().length ? 'À tes alliés' : 'À tous les joueurs') + '</small>'; },
   clicAQui(e, boite) { const b = e.target.closest('[data-d]'); if (!b) return false; LIGNE.aTous = b.dataset.d === '0'; for (const q of boite.querySelectorAll('[data-d]')) q.setAttribute('aria-pressed', q === b); return true; },
   bulle(e, fn) { // message reçu : toujours montré, même si les notifications du jeu sont réduites
-    const T = $('toasts'), d = document.createElement('button'), n = document.createElement('b'); d.className = 'to mot'; d.style.borderLeftColor = hexa(e.hex); n.textContent = e.nom; d.append(n, e.d ? ' (alliés) : ' : ' : ', e.t); d.onclick = () => { d.remove(); fn(); }; T.append(d); while (T.children.length > 4) T.firstChild.remove(); setTimeout(() => d.remove(), 11000);
+    const T = $('toasts'), d = document.createElement('button'), n = document.createElement('b'); d.className = 'to mot'; d.style.borderLeftColor = hexa(e.hex); n.textContent = e.nom; d.append(n, e.d === 1 ? ' (alliés) : ' : ' : ', e.t); d.onclick = () => { d.remove(); fn(); }; T.append(d); while (T.children.length > 4) T.firstChild.remove(); setTimeout(() => d.remove(), 11000);
   },
-  nonLus() { const b = $('motn'); if (b) b.textContent = Math.max(0, LIGNE.total - LIGNE.lus) || ''; },
+  nonLus() { const S = G.S; if (!G.net || !S || G.state !== 'play') return; const n = courrier(S).length + (this.greet ? 1 : 0) + LIGNE.nouveaux().length; $('mailn').hidden = !n; $('mailn').textContent = n; $('b-dip').classList.toggle('ping', n > 0); }, // sur le bouton de la Diplomatie, avec les offres des pays
   /* ---------- signaux ---------- */
   choixSignal() {
-    if (this.mode?.k === 'signal') { this.mode = null; return this.fermeChoix(); } const e = $('sigm'); if (!e.hidden) return this.fermeChoix(); this.fermeMots(); if (this.mode) this.endPlace(false);
+    if (this.mode?.k === 'signal') { this.mode = null; return this.fermeChoix(); } const e = $('sigm'); if (!e.hidden) return this.fermeChoix(); if (this.mode) this.endPlace(false);
     e.innerHTML = '<div class="dt"><h2>Signaler</h2>' + this.aQui() + '</div><div class="sgs">' + Object.keys(SIGNAUX).map((k) => '<button type="button" data-s="' + k + '" style="color:' + SIGNAUX[k][0] + '">' + svgS(k) + '<span>' + SIGNAUX[k][1] + '</span></button>').join('') + '</div>'; e.hidden = false; $('b-sig').classList.add('on');
   },
   fermeChoix() { $('sigm').hidden = true; if (this.mode?.k !== 'signal') $('b-sig').classList.remove('on'); },
@@ -74,7 +91,7 @@ Object.assign(UI, {
     s.m = new THREE.Mesh(this.sigG, new THREE.MeshBasicMaterial({ color: c, alphaMap: this.sigA, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false })); s.m.renderOrder = 30; G.R.scene.add(s.m); this.sigs.push(s); this.mini();
   },
   oteSignal(s) { s.el.remove(); if (s.m.parent) s.m.parent.remove(s.m); s.m.material.dispose(); this.sigs = this.sigs.filter((q) => q !== s); },
-  signauxFinis() { for (const s of [...this.sigs]) this.oteSignal(s); this.fermeMots(); $('sigm').hidden = true; $('b-sig').classList.remove('on'); if (this.mode?.k === 'signal') this.mode = null; },
+  signauxFinis() { for (const s of [...this.sigs]) this.oteSignal(s); this.parleA = -1; $('sigm').hidden = true; $('b-sig').classList.remove('on'); if (this.mode?.k === 'signal') this.mode = null; },
   signaux() { // à chaque image : colonne de lumière au sol, étiquette au-dessus, ou au bord de l'écran si le lieu est hors de vue
     const N = G.net, a = $('amis'); if (a.hidden !== !N) { a.hidden = !N; if (!N) this.signauxFinis(); else this.nonLus(); } if (!this.sigs.length) return; const R = G.R, W = this.S.world, v = R.view, t = performance.now(), w = R.w, h = R.h, cs = Math.cos(v.yaw), sn = Math.sin(v.yaw), hb = $('panel').hidden ? 40 : $('panel').offsetHeight + 34;
     for (const s of [...this.sigs]) {
@@ -92,15 +109,32 @@ Object.assign(UI, {
 
 { // boutons, panneaux et gestes ; les boutons n'apparaissent qu'en ligne
   const neuf = (h, ou) => { const d = document.createElement('div'); d.innerHTML = h; const e = d.firstElementChild; ou(e); return e; }, hud = $('hud');
-  neuf('<div id="amis" hidden><button id="b-mot" class="rb" aria-label="Discuter avec les joueurs"><svg viewBox="0 0 24 24"><path fill="#5cc8ff" d="M2 3h13v9H8l-3.500 3.500V12H2z"/><path fill="#f4e9d2" stroke="#2b1521" stroke-width="1.400" d="M9 9h13.300v9.500H20V22l-4-3.500H9z"/><path stroke="#2b1521" stroke-width="1.800" stroke-linecap="round" d="M12 12.500h7.500M12 15.500h5"/></svg><i id="motn"></i></button><button id="b-sig" class="rb" aria-label="Signaler un endroit de la carte"><svg viewBox="0 0 24 24"><path fill="#ffd05a" d="M12 2c-4 0-7 3-7 6.800C5 13.500 12 22 12 22s7-8.500 7-13.200C19 5 16 2 12 2z"/><path stroke="#2b1521" stroke-width="2.600" stroke-linecap="round" d="M12 5.500v4.500M12 13.200v.1"/></svg></button></div>', (e) => $('tr').append(e));
-  neuf('<div id="sigs"></div>', (e) => hud.prepend(e)); const D = neuf('<section id="disc" aria-label="Discussion" hidden></section>', (e) => hud.append(e)), M = neuf('<section id="sigm" aria-label="Signaler" hidden></section>', (e) => hud.append(e));
-  $('b-mot').onclick = () => { if (D.hidden) UI.ecrire(); else UI.fermeMots(); }; $('b-sig').onclick = () => UI.choixSignal();
-  D.addEventListener('click', (e) => { if (UI.clicAQui(e, D)) return; if (e.target.closest('[data-x]')) UI.fermeMots(); });
+  neuf('<div id="amis" hidden><button id="b-sig" class="rb" aria-label="Signaler un endroit de la carte"><svg viewBox="0 0 24 24"><path fill="#ffd05a" d="M12 2c-4 0-7 3-7 6.800C5 13.500 12 22 12 22s7-8.500 7-13.200C19 5 16 2 12 2z"/><path stroke="#2b1521" stroke-width="2.600" stroke-linecap="round" d="M12 5.500v4.500M12 13.200v.1"/></svg></button></div>', (e) => $('tr').append(e));
+  neuf('<div id="sigs"></div>', (e) => hud.prepend(e)); const M = neuf('<section id="sigm" aria-label="Signaler" hidden></section>', (e) => hud.append(e));
+  $('b-sig').onclick = () => UI.choixSignal();
   M.addEventListener('click', (e) => { if (UI.clicAQui(e, M)) return; const b = e.target.closest('[data-s]'); if (!b) return; UI.mode = { k: 'signal', s: b.dataset.s }; M.hidden = true; UI.toast((UI.souris ? 'Clique sur' : 'Touche') + ' l’endroit à montrer, sur la carte ou la mini-carte', 'non'); });
+  const { top, talk, drawTalk, powers, hang } = UI; Object.assign(UI, {
+    top() { top.call(this); this.nonLus(); },
+    talk(i, m, txt) { // un ami dit ce qu'il a écrit, et non une phrase toute faite
+      if (!this.humain(i)) return talk.call(this, i, m, txt); const N = G.net, pid = N.go.j[i].pid, q = LIGNE.mots.filter((e) => e.pid === pid && !e.s).pop(), neuf = q && !q.vu; LIGNE.cible = neuf && LIGNE.cibles().includes(q.d) ? q.d : 2; this.parleA = i;
+      talk.call(this, i, m, txt || (m ? undefined : neuf ? q.t : this.S.players[i].garde ? N.nom(i) + ' est absent pour le moment.' : N.nom(i) + ' t’écoute.')); if (this.souris) $('talk').querySelector('.conv input')?.focus();
+    },
+    drawTalk() { // le message commencé survit aux changements de l'écran
+      const a = $('talk').querySelector('.conv input'), g = a && a.dataset.i === String(this.tk?.i) && [a.value, a === document.activeElement, a.selectionStart, a.selectionEnd]; drawTalk.call(this); const T = this.tk; if (!T || !this.humain(T.i) || (T.view && T.view !== 'main')) return;
+      const i = this.parler(T.i); if (!i) return; i.dataset.i = T.i; if (g) { i.value = g[0]; if (g[1]) { i.focus(); i.setSelectionRange(g[2], g[3]); } }
+    },
+    hang() { const a = document.activeElement; if (a && $('talk').contains(a)) a.blur(); hang.call(this); LIGNE.fil = null; this.nonLus(); },
+    powers() { // sous chaque joueur, le dernier message échangé
+      powers.call(this); if (!G.net) return; for (const b of $('modal').querySelectorAll('.pw[data-p]')) {
+        const i = +b.dataset.p; if (!this.humain(i)) continue; const pid = G.net.go.j[i].pid, L = LIGNE.mots.filter((q) => q.pid === pid || (q.pid === LIGNE.moi.pid && q.d === 2 && q.a === i)), q = L[L.length - 1], n = L.filter((e) => !e.vu && e.pid === pid).length, p = document.createElement('p'); p.className = 'dm'; p.textContent = q ? (q.pid === pid ? '' : 'Toi : ') + q.t : 'Touche pour lui parler'; b.children[1].append(p); if (n) { const s = document.createElement('i'); s.className = 'nb'; s.textContent = n; p.prepend(s); }
+      }
+    },
+  });
+  const vv = window.visualViewport; if (vv) { const k = () => { const e = $('talk'), a = document.activeElement, h = e.contains(a) && a.tagName === 'INPUT' ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; e.style.setProperty('--kb', (h > 60 ? h : 0) + 'px'); if (h > 60) a.scrollIntoView({ block: 'nearest' }); }; vv.addEventListener('resize', k); vv.addEventListener('scroll', k); $('talk').addEventListener('focusout', () => setTimeout(k, 50)); } // clavier du téléphone : l'écran remonte au-dessus
   const tap = UI.tap; UI.tap = function (x, y, dbl, right) { if (this.mode?.k !== 'signal') return tap.call(this, x, y, dbl, right); if (right) { this.mode = null; $('b-sig').classList.remove('on'); return; } this.vaSignaler(G.R.ground3(x, y)); };
   addEventListener('pointerdown', (e) => { // mini-carte pendant un signal ; Alt et clic : montrer tout de suite
-    if (!G.net || !G.live()) return; const t = e.target; if (t.id === 'c') { if (document.activeElement && D.contains(document.activeElement)) document.activeElement.blur(); M.hidden = true; if (UI.mode?.k !== 'signal') $('b-sig').classList.remove('on'); if (!e.altKey || e.pointerType !== 'mouse' || e.button) return; const g = G.R.ground3(e.clientX, e.clientY); UI.mode = { k: 'signal', s: 'voir' }; UI.vaSignaler(g); e.stopPropagation(); return; }
+    if (!G.net || !G.live()) return; const t = e.target; if (t.id === 'c') { M.hidden = true; if (UI.mode?.k !== 'signal') $('b-sig').classList.remove('on'); if (!e.altKey || e.pointerType !== 'mouse' || e.button) return; const g = G.R.ground3(e.clientX, e.clientY); UI.mode = { k: 'signal', s: 'voir' }; UI.vaSignaler(g); e.stopPropagation(); return; }
     if (UI.mode?.k === 'signal' && t.closest?.('#mini') && !t.closest('button')) { e.stopPropagation(); UI.vaSignaler(UI.mvise(e)); }
   }, true);
-  addEventListener('keydown', (e) => { if (!G.net || !G.live() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'enter' && UI.mode?.k !== 'place') { if (e.target.closest?.('button')) return; e.preventDefault(); UI.ecrire(); $('disc').querySelector('input').focus(); } else if (k === 'j' && !e.repeat) UI.choixSignal(); else if (k === 'escape' && (!D.hidden || !M.hidden || UI.mode?.k === 'signal')) { e.stopImmediatePropagation(); UI.fermeMots(); M.hidden = true; if (UI.mode?.k === 'signal') UI.mode = null; $('b-sig').classList.remove('on'); } }, true);
+  addEventListener('keydown', (e) => { if (!G.net || !G.live() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return; const k = e.key.toLowerCase(); if (k === 'enter' && UI.mode?.k !== 'place') { if (e.target.closest?.('button')) return; e.preventDefault(); UI.ecrire(); $('talk').querySelector('.conv input')?.focus(); } else if (k === 'j' && !e.repeat) UI.choixSignal(); else if (k === 'escape' && (!M.hidden || UI.mode?.k === 'signal')) { e.stopImmediatePropagation(); M.hidden = true; if (UI.mode?.k === 'signal') UI.mode = null; $('b-sig').classList.remove('on'); } }, true);
 }
