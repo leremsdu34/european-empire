@@ -37,7 +37,7 @@ BNAME.portmil = ['Port de guerre', 'Mouillage de guerre', 'Port de guerre', 'Por
 /* ---------- base militaire et radar fixe (parties v >= V_TERRE) ----------
    La base militaire forme toute l'armée de terre ; la base mobile déployée aussi. Le bâtiment de l'infanterie s'appelle Caserne à toutes les époques récentes.
    Le radar fixe voit très loin, et guide les missiles antiaériens dans toute sa zone. */
-const CORPS_TERRE = { inf: ['epeiste', 'garde', 'lancier', 'archer', 'javelinier'], bli: ['cavalier', 'cuirassier', 'blinde', 'eclaireur'], art: ['artillerie', 'mangonneau', 'trebuchet', 'belier'], sou: ['basemobile', 'sam', 'radar', 'medecin', 'hopitalmobile'] };
+const CORPS_TERRE = { inf: ['epeiste', 'garde', 'lancier', 'archer', 'javelinier'], bli: ['cavalier', 'cuirassier', 'blinde', 'eclaireur'], art: ['artillerie', 'mangonneau', 'trebuchet', 'lanceur', 'belier'], sou: ['basemobile', 'sam', 'radar', 'medecin', 'hopitalmobile'] };
 const CORPS_NOM = { inf: 'Infanterie', bli: 'Blindés', art: 'Artillerie', sou: 'Soutien' }, ARMEE_TERRE = Object.values(CORPS_TERRE).flat();
 Object.assign(BUILDINGS, {
   basemil: { name: 'Base militaire', size: 4, era: 7, v: V_TERRE, acquis: 7, cost: { wood: 250, stone: 220, gold: 150 }, time: 55, hp: 2600, los: 10, h: 3, mil: true, aussi: ARMEE_TERRE, desc: 'Forme toutes les unités terrestres : infanterie, blindés, artillerie, missiles, radars, médecins et base mobile.' },

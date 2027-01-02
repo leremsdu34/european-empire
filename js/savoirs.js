@@ -40,7 +40,7 @@ const SAVOIRS = {};
   sv('sv_balistique', 'combattre', 4, 'Balistique', 'Calculer la course d’un boulet. Tireurs et défenses : +1 d’attaque.', { t: ['veterans'] }, [['pierce', 1, 'add']]);
   sv('sv_acier', 'combattre', 5, 'Sidérurgie', 'L’acier en grande quantité, à bas prix.', { t: ['lames3', 'mailles3'] });
   sv('sv_aero', 'combattre', 6, 'Aérodynamique', 'Comprendre l’air pour voler, et pour viser ce qui vole.', { b: ['aerodrome', 'solair'] });
-  sv('sv_electronique', 'combattre', 7, 'Électronique de combat', 'Capteurs, guidage et liaisons chiffrées. Permet d’acheter des missiles de croisière.', { u: ['drone'], t: ['ev_nuit', 'ev_visee', 'ev_tirchar', 'ev_guide', 'ev_missile'] });
+  sv('sv_electronique', 'combattre', 7, 'Électronique de combat', 'Capteurs, guidage et liaisons chiffrées. Permet d’acheter des missiles de croisière et à longue portée.', { u: ['drone', 'lanceur'], t: ['ev_nuit', 'ev_visee', 'ev_tirchar', 'ev_guide', 'ev_missile'] });
   sv('sv_medecine', 'decouvrir', 2, 'Médecine et philosophie', 'Observer les malades, raisonner sur les causes.', { b: ['sanctuaire'] });
   sv('sv_traductions', 'decouvrir', 3, 'Traductions savantes', 'Les textes grecs et arabes : remèdes, astres et boussole.', { u: ['vaisseau'], t: ['onguents'] });
   sv('sv_imprimerie', 'decouvrir', 4, 'Imprimerie', 'Les livres circulent, tout s’apprend plus vite. Toutes les recherches coûtent 15 % de moins.', {}, [['techCost', 0.85, 'mul']]);

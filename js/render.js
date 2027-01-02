@@ -354,6 +354,7 @@ class Renderer {
       case 'work': if (see && Math.abs(e.x - this.view.x) < 25) for (let i = 0; i < 2; i++) P.add(e.r === 'fish' ? 'ecume' : e.r === 'tree' ? 'chip' : e.r === 'gold' ? 'spark' : e.r === 'stone' ? 'debris' : 'leaf', e.x, y + 0.45, e.z, 0.6); break;
       case 'hammer': if (see) P.add('dust', e.x + (Math.random() - 0.5) * 2, y + 0.3, e.z + (Math.random() - 0.5) * 2); break;
       case 'hit': if (see) for (let i = 0; i < 2; i++) P.add('spark', e.x, y + 0.6, e.z, 0.7); break;
+      case 'missile': if (e.f === 'pare' && S.sees(e.x, e.z)) this.blast(e.x, e.h + Math.max(0, S.world.height(e.x, e.z)), e.z, 0.9); break;
       case 'boom': if (see) { const mod = S.players.some((p) => p.era > 3); if (mod) this.blast(e.x, y + 0.2, e.z, e.s || 1); else for (let i = 0; i < 16; i++) P.add(i % 2 ? 'dust' : 'debris', e.x, y + 0.2, e.z, 1.3); } break;
       case 'soigne': if (see && Math.random() < 0.7) P.add('heal', e.x + (Math.random() - 0.5) * 0.5, y + 0.45, e.z + (Math.random() - 0.5) * 0.4); break;
       case 'heal': if (see) for (let i = 0; i < 3; i++) P.add('heal', e.x + (Math.random() - 0.5) * 0.4, y + 0.4, e.z); break;
