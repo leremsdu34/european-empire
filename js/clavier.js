@@ -16,8 +16,10 @@ const CURSEURS = {
   fanion: svgCur('<path fill="#a8713c" d="M5 3h3v26H5z"/><path fill="#ffd05a" d="M8 4h18l-5 5.500 5 5.500H8z"/>', 6, 28, 'pointer'),
   pose: 'crosshair',
 };
+const MAC = /Mac/.test(navigator.platform || '') && !(navigator.maxTouchPoints > 1);
+const clicCtrl = (e) => MAC && e.button === 2 && e.ctrlKey && /Firefox/.test(navigator.userAgent) && UI.mode?.k === 'place'; // sur Mac, Firefox donne Ctrl et clic pour un clic droit
 Object.assign(UI, {
-  grp: {}, lettres: CLAVIERS[0], souris: false, sx: -1, sy: -1, sb: false, sorti: 0, sv: 0, hd: 0,
+  grp: {}, tenue: false, lettres: CLAVIERS[0], souris: false, sx: -1, sy: -1, sb: false, sorti: 0, sv: 0, hd: 0,
   /* ---------- type d'écran ---------- */
   ecran() { // pc : souris et grand écran ; tab : grand écran tactile ; sinon téléphone
     const w = innerWidth, h = innerHeight, fin = matchMedia('(hover:hover) and (pointer:fine)').matches || this.souris, pc = fin && w >= 900 && h >= 560, tab = !pc && Math.min(w, h) >= 600, c = document.documentElement.classList;
@@ -28,13 +30,14 @@ Object.assign(UI, {
   clavierInit() {
     const m = G.store('clavier'); if (CLAVIERS.includes(m)) this.lettres = m; else if (!/^fr/i.test(navigator.language || 'fr')) this.lettres = CLAVIERS[1];
     try { navigator.keyboard.getLayoutMap().then((l) => { const s = GRILLE.map((k) => (l.get(k) || '').toUpperCase()).join(''); if (s.length === 15) { this.lettres = s; this.sig = ''; } }, () => {}); } catch (_) { /* non proposé par ce navigateur : on apprend la disposition à l'usage */ }
-    addEventListener('keydown', (e) => this.touche(e)); addEventListener('keyup', (e) => G.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { G.keys.clear(); this.sx = -1; this.sorti = 0; });
+    addEventListener('keydown', (e) => this.touche(e)); addEventListener('keyup', (e) => { G.keys.delete(e.key.toLowerCase()); if ((e.key === 'Control' || e.key === 'Meta') && !e.ctrlKey && !e.metaKey) this.lache(); }); addEventListener('blur', () => { this.lache(); G.keys.clear(); this.sx = -1; this.sorti = 0; });
     addEventListener('resize', () => this.ecran()); addEventListener('pointerdown', (e) => this.pointeur(e), true); addEventListener('pointermove', (e) => { this.pointeur(e); if (e.pointerType === 'mouse') { this.sx = e.clientX; this.sy = e.clientY; this.sb = !!e.target.closest?.('button,#panel,#mini'); this.sorti = 0; } }, true);
     document.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && this.sx >= 0 && e.clientX > 0 && e.clientX < innerWidth - 1) { this.sv = Math.min(e.clientY, this.sy) <= BANDE ? 1 : Math.max(e.clientY, this.sy) >= innerHeight - 1 - BANDE ? -1 : 0; this.sorti = this.sv ? performance.now() + 1500 : 0; } this.sx = -1; }); this.ecran();
     const cv = $('c'); cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !G.live()) return; if (this.mode?.k === 'place' && !e.buttons && !(BUILDINGS[this.mode.t].wall && this.mode.trace)) this.movePlace(G.R.ground3(e.clientX, e.clientY), true); const n = performance.now(); if (n - (this.ht || 0) > 90 && !e.buttons) { this.ht = n; this.curseur(e.clientX, e.clientY); } });
     $('grp').onclick = (e) => { const b = e.target.closest('button'); if (!b || this.gl) { this.gl = 0; return; } if (b.dataset.n === '+') { const n = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((q) => !this.vivants(q).length); if (n) this.formeGroupe(n); } else this.groupe(+b.dataset.n); };
     let gt = 0; $('grp').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); clearTimeout(gt); this.gl = 0; if (b && +b.dataset.n) gt = setTimeout(() => { this.gl = 1; this.formeGroupe(+b.dataset.n); }, 480); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('grp').addEventListener(t, () => clearTimeout(gt));
   },
+  lache() { const m = this.mode; if (m?.k === 'place' && m.tenu && !m.trace && !this.appui) { this.finPose(); this.panel(); } }, // Ctrl ou Cmd relâché après une pose : on range le bâtiment, sauf au milieu d'un clic
   apprend(e) { // la lettre reçue trahit la disposition du clavier
     const i = GRILLE.indexOf(e.code), l = e.key.toUpperCase(); if (i < 0 || !/^[A-Z]$/.test(l) || this.lettres[i] === l) return; const c = CLAVIERS.find((q) => q[i] === l); if (c) { this.lettres = c; G.store('clavier', c); this.sig = ''; this.panel(); }
   },
