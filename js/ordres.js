@@ -33,7 +33,7 @@ const ORDRES = {
     if (!BUILDINGS[t] || !Array.isArray(cells)) return 0; if (t === 'plateforme' && S.offMer) return S.monterPlateformes(o, cells.slice(0, 40), miens(S, o, who)); const q = miens(S, o, who).filter((u) => u.t === 'colon').map((u) => u.id); let n = 0;
     for (const c of cells.slice(0, 40)) { if (!Array.isArray(c) || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) continue; const b = S.place(o, t, c[0], c[1], null); if (b && b.id) { if (q.length && !BUILDINGS[t].mer) S.order(q, { k: 'build', id: b.id }, n > 0 || !!file); n++; } else if (b === 'res') break; } return n;
   },
-  former(S, o, id, t) { const b = mien(S, o, id); return b && formable(S.o, t, b.t, S.players[o].era) ? S.train(b, t) : 'no'; },
+  former(S, o, id, t, lot) { const b = mien(S, o, id); if (!b || !formable(S.o, t, b.t, S.players[o].era)) return 'no'; if (lot) S.enLot = 1; const r = S.train(b, t); delete S.enLot; return r; }, // lot : commandé avec « Par 5 » coché
   decouvrir(S, o, id, t) { const b = mien(S, o, id); return b && TECHS[t] && TECHS[t].at === b.t ? S.research(b, t) : 'no'; },
   /* énergie : prospecter un lieu, moderniser un bâtiment */
   prospecter(S, o, ids, x, z) { // le plus proche y va seul, les autres gardent leur travail
