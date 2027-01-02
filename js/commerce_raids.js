@@ -30,8 +30,10 @@ const raidEnPaix = (S, o, r) => !S.foe(o, r.a) && !S.foe(o, r.b);
     },
     trajet(r) {
       if (!this.raidsOk || !routeSol(r)) return avant.trajet.call(this, r); if (r.P && this.voieLibre(r)) return r.P;
-      if (r.tp !== 'rail') return avant.trajet.call(this, r); const E = this.escales(r.a, r.b, r.tp); if (typeof E === 'string') return null; const W = this.world; W.zones(); // les zones d'abord, sur la vraie carte
-      const L = this.passagesPont().filter((k) => !W.occ[k]), vrai = L.map((k) => W.solid[k]); for (const k of L) W.solid[k] = 0; let Q; try { Q = avant.trajet.call(this, r); } finally { L.forEach((k, i) => { W.solid[k] = vrai[i]; }); } return Q || avant.trajet.call(this, r);
+      if (r.tp !== 'rail') return avant.trajet.call(this, r); return typeof this.escales(r.a, r.b, r.tp) === 'string' ? null : this.avecPonts(() => avant.trajet.call(this, r)) || avant.trajet.call(this, r);
+    },
+    avecPonts(fn) { // le temps d'un calcul, l'eau étroite se traverse
+      const W = this.world; W.zones(); /* les zones d'abord, sur la vraie carte */ const L = this.passagesPont().filter((k) => !W.occ[k]), vrai = L.map((k) => W.solid[k]); for (const k of L) W.solid[k] = 0; try { return fn(); } finally { L.forEach((k, i) => { W.solid[k] = vrai[i]; }); }
     },
     voieLibre(r) { // le tracé sert tant que rien n'est bâti dessus et que ses deux bouts tiennent debout
       const W = this.world, n = W.n, P = r.P, bout = (o, p) => { for (const b of this.blds.values()) if (b.o === o && b.p >= 1 && (b.t === 'marche' || b.t === 'halle') && MM.hypot(b.x - p[0], b.z - p[1]) < 8) return true; return false; }; if (!bout(r.a, P[0]) || !bout(r.b, P[P.length - 1])) return false;
