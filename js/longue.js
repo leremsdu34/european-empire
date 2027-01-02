@@ -7,6 +7,7 @@
 const LONGUE = { gold: 600, petrole: 180, T: 75, bord: 1, total: 3, atk: 1100, zone: 2.6, vitesse: 15, rayon: 2.4 }; // rayon : par rapport au missile de croisière
 const PARADE = { long: 0.55, croisiere: 0.65, radar: 0.2, courte: 0.3, recharge: 4, vol: 0.55 }; // chances d'une batterie, plus sous un radar ; courte : missiles de courte portée de l'Autriche
 const AI_LONGUE = { tresdifficile: 800, extreme: 540 }; // secondes entre deux tirs d'un ordinateur ; rien aux autres niveaux
+const V_TOUS = 60, AI_LONGUE2 = { tresfacile: 900, facile: 1200, normal: 1050, difficile: 930, ...AI_LONGUE }, aTous = (o) => o.v >= V_TOUS || !!o.lt; // tous les niveaux ; en Très facile, seulement en riposte à un missile à longue portée reçu (p.a.lgV)
 {
   const P = Sim.prototype, { tickShots } = P;
   Object.defineProperty(P, 'longOk', { get() { return aLong(this.o); } });
@@ -25,7 +26,7 @@ const AI_LONGUE = { tresdifficile: 800, extreme: 540 }; // secondes entre deux t
       if (!e) { let bd = 2; for (const b of this.blds.values()) { if (!this.foe(b.o, u.o)) continue; const d = MM.hypot(b.x - x, b.z - z) - b.s / 2; if (d < bd) { bd = d; e = b; } } if (e) { x = e.x; z = e.z; } }
       u.ml = n - 1; if (u.lt && this.t >= u.lt) u.lt = 0;
       this.shots.push({ id: this.nextId++, k: 'rocket', crois: 1, lg: 1, x: u.x, z: u.z, y: 0.4, tx: x, tz: z, tid: e ? e.id : 0, sid: u.id, so: u.o, sx: u.x, sz: u.z, t: 0, T: Math.max(1.5, L / LONGUE.vitesse), atk: LONGUE.atk, cls: 'siege', bonus: { arme: 'croisiere' }, splash: LONGUE.zone });
-      this.ev.push({ k: 'shoot', p: 'rocket', x: u.x, z: u.z, tx: x, tz: z, y: 0.5, big: true, id: u.id, fl: 0 }); const b = e || this.blds.get(this.world.occ[Math.floor(z) * this.n + Math.floor(x)]); this.ev.push({ k: 'missile', f: 'tir', o: u.o, v: b ? b.o : -1, x, z }); return 'ok';
+      this.ev.push({ k: 'shoot', p: 'rocket', x: u.x, z: u.z, tx: x, tz: z, y: 0.5, big: true, id: u.id, fl: 0 }); const b = e || this.blds.get(this.world.occ[Math.floor(z) * this.n + Math.floor(x)]); this.ev.push({ k: 'missile', f: 'tir', o: u.o, v: b ? b.o : -1, x, z }); const w = b && this.players[b.o]; if (w && w.ai && w.a && aTous(this.o) && w.a.lgV === undefined) w.a.lgV = u.o; return 'ok';
     },
     /* ---------- interception ---------- */
     chanceParade(b, s) { // 0 : cette batterie ne peut rien contre un missile
@@ -49,7 +50,7 @@ const AI_LONGUE = { tresdifficile: 800, extreme: 540 }; // secondes entre deux t
     },
     tickShots() { if (this.longOk) this.interceptions(); tickShots.call(this); },
   });
-  const load = Sim.load; Sim.load = function (...a) { const S = load.apply(this, a); if (S && S.o.v < V_LONG) S.o.lg = 1; return S; }; // sauvegardes solo
+  const load = Sim.load; Sim.load = function (...a) { const S = load.apply(this, a); if (S && S.o.v < V_LONG) S.o.lg = 1; if (S && S.o.v < V_TOUS) S.o.lt = 1; return S; }; // sauvegardes solo
 }
 /* ---------- ordinateurs ---------- */
 {
@@ -58,10 +59,10 @@ const AI_LONGUE = { tresdifficile: 800, extreme: 540 }; // secondes entre deux t
     return army.filter((u) => u.t === 'sam').length + B.reduce((s, b) => s + b.q.filter((q) => q.k === 'u' && q.id === 'sam').length, 0) < 2 ? 'sam' : null;
   };
   const air = aiAir; aiAir = function (S, p, U, B, spare, home) {
-    air(S, p, U, B, spare, home); const T = AI_LONGUE[S.o.diff], A = p.a; if (!T || !S.longOk || p.era < 7 || S.t < (A.lgN || 0)) return; if (A.lgN === undefined) { A.lgN = S.t + T * 0.5; return; }
-    const foes = S.players.filter((q) => q.alive && S.foe(q.i, p.i)); if (!foes.length || S.enPaix()) return; const L = U.filter((u) => S.tireurLong(u));
-    if (!L.length) { const b = B.find((q) => q.p >= 1 && !q.q.length && formable(S.o, 'lanceur', q.t, p.era)); if (b && spare(S.cost(p, 'u', 'lanceur'))) S.train(b, 'lanceur'); return; }
+    air(S, p, U, B, spare, home); const T = (aTous(S.o) ? AI_LONGUE2 : AI_LONGUE)[S.o.diff], A = p.a, rip = S.o.diff === 'tresfacile'; if (!T || !S.longOk || p.era < 7 || S.t < (A.lgN || 0)) return; if (rip ? A.lgV === undefined : A.lgN === undefined) { if (rip) return; A.lgN = S.t + T * 0.5; return; }
+    const foes = S.players.filter((q) => q.alive && S.foe(q.i, p.i) && (!rip || q.i === A.lgV)); if (!foes.length || S.enPaix()) return; const L = U.filter((u) => S.tireurLong(u));
+    if (!L.length) { if (aTous(S.o) && B.some((q) => q.q.some((w) => w.k === 'u' && w.id === 'lanceur'))) return; const b = B.find((q) => q.p >= 1 && !q.q.length && formable(S.o, 'lanceur', q.t, p.era)); if (b && spare(S.cost(p, 'u', 'lanceur'))) S.train(b, 'lanceur'); return; }
     const pret = L.find((u) => S.missilesLong(u)); if (!pret) { const u = L.find((q) => !(q.lt > S.t)); if (u && spare(S.prixLong())) S.armerLong(u); return; }
-    const c = aiCibleAir(S, p.i, pret, foes.map((q) => q.i), S.rayonLong() - 1, true); if (c && S.tirLong(pret, c.x, c.z, c) === 'ok') A.lgN = S.t + T;
+    const c = aiCibleAir(S, p.i, pret, foes.map((q) => q.i), S.rayonLong() - 1, true); if (c && S.tirLong(pret, c.x, c.z, c) === 'ok') { A.lgN = S.t + T; delete A.lgV; }
   };
 }
