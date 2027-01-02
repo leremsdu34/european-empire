@@ -61,6 +61,9 @@ const Snd = {
     this.un(k, v * v * 0.4 + v * 0.6, { loin: o.monde ? 1 - v : 0, ...o });
   },
   ALIAS: { tap: 'touche', no: 'non', done: 'bati', tech: 'savoir', order: 'ordre', alarm: 'alarme', win: 'victoire', lose: 'defaite', voice: 'plume', hammer: 'marteau', plouf: 'peche' },
+  tocsin() { // la cloche battue à coups pressés
+    if (!this.ctx || !this.on || this.ctx.state !== 'running') return; const n = this.ctx.currentTime; if (n - (this.last.tocsin ?? -99) < 9) return; this.last.tocsin = n; for (let i = 0; i < 9; i++) this.un('cloche', i % 2 ? 0.5 : 0.62, { at: i * 0.42, r: i % 2 ? 1.16 : 1.22 });
+  },
   annonce(era, v = 1) { this.play(era > 3 ? 'clairon' : 'cor', v); },
   /* ---------- réponses des troupes et des bâtiments ---------- */
   bruit(t, e, D) { // le bruit propre d'une machine, ou rien si l'unité n'en est pas une ; un engin nouveau et inconnu sonne comme un camion
